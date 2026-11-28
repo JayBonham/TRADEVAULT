@@ -1,0 +1,114 @@
+"""Alex's payday reminder: works out from the pay tracker (tv_pay_*) whether a payment is due today, and builds the morning email to Jay. Used by tv-pm.py (cron action=payday, preview, test). One email on the morning
+of each payday, nothing else..
+
+The recipient lives in the schedule settings (remind_to), never in this public repo.
+"""
+import datetime
+import html
+import http.client
+import json
+import os
+
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+FROM_EMAIL = os.environ.get("ADMIN_FROM_EMAIL", "info@jaybonham.com")
+FROM_NAME = "Alex's Payday Bot"
+LINK = "https://thetradevault.co/admin/projects#pay"
+FIRST = datetime.date(2026, 11, 29)  # the first payday it sends on gets PAYDAY[0]
+
+
+def _d(s):
+    return datetime.date.fromisoformat(str(s)[:10])
+
+
+def schedule(settings, payments, today):
+    """Same walk as the Alex pay page: payments after caught_up_on pay off dues from next_due onward."""
+    amt, every = float(settings["amount"]), int(settings["every_days"])
+    caught = str(settings["caught_up_on"])[:10]
+    q = sorted(((str(p["paid_on"])[:10], float(p["credited"])) for p in payments if str(p["paid_on"])[:10] > caught))
+    qi, carry, d, dues, upc = 0, 0.0, _d(settings["next_due"]), [], 0
+    for _ in range(400):
+        if upc >= 6:
+            break
+        need = amt
+        while need > 0.009 and (carry > 0.009 or qi < len(q)):
+            if carry <= 0.009:
+                carry = q[qi][1]
+                qi += 1
+            take = min(need, carry)
+            need -= take
+            carry -= take
+        if need <= 0.009:
+            st = "paid"
+        elif d < today:
+            st = "late"
+        elif d == today:
+            st = "due"
+        else:
+            st = "up"
+            upc += 1
+        dues.append({"date": d, "need": round(need, 2), "status": st})
+        d += datetime.timedelta(days=every)
+    return dues
+
+
+def money(v):
+    return "${:,.0f}".format(v) if abs(v - round(v)) < 0.005 else "${:,.2f}".format(v)
+
+
+# ── copy ─────────────────────────────────────────────────────────────────────
+
+PAYDAY = [  # (subject, headline, intro, P.S.). Add more to rotate them each payday; the first payday gets [0].
+    ("Your best hire gets paid today",
+     "Your best hire gets paid today.",
+     "Dev, designer, ads guy and 11pm bug fixer, all in one. Works near 7 days a week, turns things round "
+     "lightning fast, and never complains. Honestly, a steal.",
+     "Unlike Elite, this one doesn't come with a 7-day free trial."),
+]
+POLITE = ("He'd really appreciate it if you sent it over this morning and dropped him a quick "
+          "<b>\u201cpaid \u2705\u201d</b>, so he doesn't have to ask. He's far too polite to chase you. "
+          "That's why he built me. \U0001F916")
+
+
+def build(settings, payments, today):
+    """-> None unless a payment is due today, else {subject, html, owed}. Payday only: no follow-ups."""
+    dues = schedule(settings, payments, today)
+    due = [x for x in dues if x["status"] == "due"]
+    if not due:
+        return None
+    owed = sum(x["need"] for x in dues if x["status"] in ("late", "due"))
+    subject, head, intro, ps = PAYDAY[((today - FIRST).days // max(1, int(settings["every_days"]))) % len(PAYDAY)]
+    line = "Well, today's his payday: <b>%s</b>, %s." % (money(owed), today.strftime("%A %-d %B"))
+    return {"subject": subject, "owed": owed, "html": _html(head, intro, line, ps, money(owed))}
+
+
+def _html(head, intro, line, ps, amt):
+    accent, tag = "#4B9EFF", "PAYDAY"
+    p = 'style="margin:0 0 16px;font:16px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#C9D3E3"'
+    return """<!doctype html><html><body style="margin:0;background:#050A14">
+<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#050A14"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="max-width:540px;background:#0B1528;border:1px solid #1E2C45;border-radius:20px">
+<tr><td style="padding:32px 32px 8px">
+<span style="display:inline-block;padding:6px 12px;border-radius:999px;border:1px solid %(a)s;color:%(a)s;font:700 12px/1 Menlo,Consolas,monospace;letter-spacing:.18em">%(tag)s</span>
+<h1 style="margin:20px 0 16px;font:700 32px/1.1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;letter-spacing:-.02em;color:#EAF0FA">%(head)s</h1>
+<p %(p)s>Morning Jay,</p>
+<p %(p)s>%(intro)s</p>
+<p %(p)s>%(line)s</p>
+<p %(p)s>%(polite)s</p>
+</td></tr>
+<tr><td style="padding:8px 32px 8px"><a href="%(link)s" style="display:block;text-align:center;background:%(a)s;color:#050A14;text-decoration:none;font:700 17px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:18px 20px;border-radius:999px">Pay Alex %(amt)s &rarr;</a></td></tr>
+<tr><td style="padding:16px 32px 28px"><p style="margin:0;font:italic 15px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#8C9AB0">P.S. %(ps)s</p></td></tr>
+<tr><td style="padding:16px 32px 24px;border-top:1px solid #1E2C45"><p style="margin:0;font:12px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#5D6B82">Sent by Alex's Payday Bot at 7am on payday. See you in two weeks.</p></td></tr>
+</table></td></tr></table></body></html>""" % {
+        "a": accent, "tag": tag, "head": html.escape(head), "intro": html.escape(intro), "line": line, "polite": POLITE,
+        "link": LINK, "amt": amt, "ps": html.escape(ps), "p": p}
+
+
+def send(to, subject, body):
+    c = http.client.HTTPSConnection("api.brevo.com", timeout=10)
+    c.request("POST", "/v3/smtp/email", json.dumps({
+        "sender": {"name": FROM_NAME, "email": FROM_EMAIL}, "to": [{"email": to}],
+        "subject": subject, "htmlContent": body, "tags": ["tv-payday"]}),
+        {"accept": "application/json", "content-type": "application/json", "api-key": BREVO_API_KEY})
+    r = c.getresponse()
+    raw = r.read().decode(errors="replace")[:200]
+    return r.status < 300, ("sent" if r.status < 300 else "brevo %s %s" % (r.status, raw))

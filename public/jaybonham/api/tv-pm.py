@@ -8,19 +8,24 @@ Locked twice, like analytics: an admin token (Authorization: Bearer) and the ana
   task_delete   POST    {id}
   pay           POST    {id?, paid_on: YYYY-MM-DD, amount, credited, note}
   pay_delete    POST    {id}
-  settings      POST    {amount, every_days, next_due: YYYY-MM-DD, caught_up_on: YYYY-MM-DD}
+  settings      POST    {amount, every_days, next_due: YYYY-MM-DD, caught_up_on: YYYY-MM-DD, remind_to?}
+  payday_preview POST   {date?: YYYY-MM-DD} -> {subject, html, to, sends}: the payday email as it would go
+  payday_test   POST    {to}  sends that email (or the next payday's, if nothing is due today) to one address
+  payday        GET     Vercel cron, 7am UTC daily: on a payday, emails remind_to once (_tv_pay.py). No follow-ups.
 """
 import datetime
 import hashlib
 import hmac
 import json
 import os
+import re
 import sys
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, os.path.dirname(__file__))
 from _auth import verify_token
+import _tv_pay
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 # Same second lock as analytics (salted hash only; env TV_ANALYTICS_PASSWORD replaces it when set).
@@ -86,6 +91,12 @@ def conn():
                 k TEXT PRIMARY KEY,
                 v JSONB NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS tv_pay_nudges (
+                sent_on     DATE PRIMARY KEY,
+                to_email    TEXT NOT NULL,
+                owed        NUMERIC(12,2) NOT NULL,
+                sent_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
         """)
         cur.execute("SELECT 1 FROM tv_pay_settings WHERE k = 'schedule'")
         if not cur.fetchone():
@@ -116,6 +127,18 @@ def _date(v, required=False):
             raise ValueError("date required")
         return None
     return datetime.date.fromisoformat(v[:10]).isoformat()
+
+
+def _email(v):
+    v = str(v or "").strip()[:200]
+    if v and not re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$", v):
+        raise ValueError("bad email")
+    return v
+
+
+def _today():
+    # The cron runs at 7am UTC, i.e. 7am UK in winter, 8am in summer.
+    return datetime.datetime.utcnow().date().isoformat()
 
 
 def _money(v):
@@ -150,6 +173,8 @@ class handler(BaseHTTPRequestHandler):
         return (parse_qs(urlparse(self.path).query).get("action") or [""])[0]
 
     def do_GET(self):
+        if self._action() == "payday":
+            return self._payday()
         if not self._ok():
             return
         if self._action() == "check":
@@ -189,6 +214,10 @@ class handler(BaseHTTPRequestHandler):
         try:
             c = conn()
             cur = c.cursor()
+            if a in ("payday_preview", "payday_test"):
+                body = self._pay_email(cur, a, b)
+                c.close()
+                return self._json(200 if body.get("ok") else 400, body)
             if a == "task":
                 title = str(b.get("title") or "").strip()[:300]
                 if not title:
@@ -224,7 +253,8 @@ class handler(BaseHTTPRequestHandler):
                 cur.execute("DELETE FROM tv_pay_payments WHERE id=%s", (int(b.get("id") or 0),))
             elif a == "settings":
                 st = {"amount": _money(b.get("amount")), "every_days": max(1, min(62, int(b.get("every_days") or 14))),
-                      "next_due": _date(b.get("next_due"), True), "caught_up_on": _date(b.get("caught_up_on"), True)}
+                      "next_due": _date(b.get("next_due"), True), "caught_up_on": _date(b.get("caught_up_on"), True),
+                      "remind_to": _email(b.get("remind_to"))}
                 cur.execute("""INSERT INTO tv_pay_settings (k, v) VALUES ('schedule', %s)
                                ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v""", (json.dumps(st),))
             else:
@@ -239,6 +269,68 @@ class handler(BaseHTTPRequestHandler):
         except Exception as e:
             log("TV_PM_ERR:", a, e)
             self._json(500, {"ok": False, "error": "Couldn't save that. Try again."})
+
+    def _pay_email(self, cur, a, b):
+        st = self._all(cur)
+        S = st["settings"]
+        day = datetime.date.fromisoformat(_date(b.get("date")) or _today())
+        r = _tv_pay.build(S, st["payments"], day)
+        sends = r is not None
+        if not r:  # nothing due that day: show the next payday's email instead
+            nxt = next((x["date"] for x in _tv_pay.schedule(S, st["payments"], day) if x["status"] not in ("paid", "late")), None)
+            r = nxt and _tv_pay.build(S, st["payments"], nxt)
+            day = nxt or day
+        if not r:
+            return {"ok": False, "error": "No payday coming up on the schedule."}
+        out = {"ok": True, "subject": r["subject"], "html": r["html"], "date": day.isoformat(), "sends": sends,
+               "to": S.get("remind_to") or ""}
+        if a == "payday_test":
+            to = _email(b.get("to"))
+            if not to:
+                return {"ok": False, "error": "Enter an email to send the test to."}
+            if not _tv_pay.BREVO_API_KEY:
+                return {"ok": False, "error": "BREVO_API_KEY is not set"}
+            ok, why = _tv_pay.send(to, "[Test] " + r["subject"], r["html"])
+            log("TV_PAYDAY_TEST", to, why)
+            if not ok:
+                return {"ok": False, "error": "Couldn't send: " + why}
+            out["sent_to"] = to
+        return out
+
+    def _payday(self):
+        """Cron: once on each payday morning, nothing on any other day."""
+        auth = self.headers.get("Authorization", "")
+        bearer = auth[7:] if auth.startswith("Bearer ") else ""
+        secret = os.environ.get("CRON_SECRET", "")
+        if not ((secret and bearer == secret) or (bearer and verify_token(bearer))
+                or (not secret and "vercel-cron" in (self.headers.get("User-Agent") or ""))):
+            return self._json(401, {"ok": False, "error": "unauthorized"})
+        dry = (parse_qs(urlparse(self.path).query).get("dry") or [""])[0] == "1"
+        try:
+            c = conn()
+            cur = c.cursor()
+            st = self._all(cur)
+            S, today = st["settings"], datetime.date.fromisoformat(_today())
+            to = S.get("remind_to") or ""
+            r = _tv_pay.build(S, st["payments"], today)
+            res = {"ok": True, "date": today.isoformat(), "due": bool(r), "to": bool(to), "dry": dry}
+            cur.execute("SELECT 1 FROM tv_pay_nudges WHERE sent_on = %s", (today,))
+            already = cur.fetchone() is not None
+            if r and to and not already and not dry:
+                ok, why = _tv_pay.send(to, r["subject"], r["html"])
+                log("TV_PAYDAY", today, why)
+                if ok:
+                    cur.execute("INSERT INTO tv_pay_nudges (sent_on, to_email, owed) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
+                                (today, to, r["owed"]))
+                    c.commit()
+                res.update(sent=ok, result=why)
+            else:
+                res.update(sent=False, already=already, subject=r and r["subject"])
+            c.close()
+            self._json(200, res)
+        except Exception as e:
+            log("TV_PAYDAY_ERR:", e)
+            self._json(500, {"ok": False, "error": str(e)[:200]})
 
     def _json(self, status, body):
         raw = json.dumps(body, separators=(",", ":")).encode() if body is not None else b""

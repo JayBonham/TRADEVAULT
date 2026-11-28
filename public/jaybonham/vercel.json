@@ -165,6 +165,10 @@
     {
       "path": "/api/tv-nudge",
       "schedule": "15 * * * *"
+    },
+    {
+      "path": "/api/tv-pm?action=payday",
+      "schedule": "0 7 * * *"
     }
   ]
 }

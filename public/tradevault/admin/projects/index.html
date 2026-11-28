@@ -191,6 +191,7 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
 .panel .full{grid-column:1/-1}
 .panel .bt{display:flex;gap:8px;grid-column:1/-1;justify-content:flex-end}
 .hint{font-size:12.5px;color:var(--tx-mute);grid-column:1/-1;line-height:1.5}
+.lnk{background:none;border:0;padding:0;font:inherit;color:var(--accent,#4B9EFF);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 
 /* lock + toast */
 .lock{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(5,10,20,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
@@ -267,6 +268,8 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
           <label class="l">Every (days)<input class="f" type="number" min="1" max="62" id="sEvery" required></label>
           <label class="l">Next due<input class="f" type="date" id="sNext" required></label>
           <label class="l">Caught up on<input class="f" type="date" id="sCaught" required></label>
+          <label class="l">Payday email to<input class="f" type="email" id="sRemind" placeholder="Jay's email (empty = off)" autocomplete="off"></label>
+          <p class="hint">At 7am on each payday, Jay gets one funny “time to pay Alex” email. Nothing before or after. <button type="button" class="lnk" id="pdPrev">Preview it</button> · <button type="button" class="lnk" id="pdTest">Send a test</button></p>
           <p class="hint">Payments dated after “caught up on” pay off the schedule from “next due” onward. Everything before that is history.</p>
           <div class="bt"><button class="btn ghosty sm" type="button" id="schX">Cancel</button><button class="btn sm" type="submit">Save schedule</button></div>
         </form>
@@ -650,12 +653,28 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
   });
   $('schB').addEventListener('click', function () {
     var S = D.settings; $('schF').hidden = !$('schF').hidden;
-    $('sAmt').value = S.amount; $('sEvery').value = S.every_days; $('sNext').value = S.next_due; $('sCaught').value = S.caught_up_on;
+    $('sAmt').value = S.amount; $('sEvery').value = S.every_days; $('sNext').value = S.next_due; $('sCaught').value = S.caught_up_on; $('sRemind').value = S.remind_to || '';
   });
   $('schX').addEventListener('click', function () { $('schF').hidden = true; });
   $('schF').addEventListener('submit', function (e) {
     e.preventDefault();
-    save('settings', { amount: +$('sAmt').value, every_days: +$('sEvery').value, next_due: $('sNext').value, caught_up_on: $('sCaught').value }, 'Schedule saved').then(function () { $('schF').hidden = true; }).catch(function () {});
+    save('settings', { amount: +$('sAmt').value, every_days: +$('sEvery').value, next_due: $('sNext').value, caught_up_on: $('sCaught').value, remind_to: $('sRemind').value.trim() }, 'Schedule saved').then(function () { $('schF').hidden = true; }).catch(function () {});
+  });
+
+  // ---------- payday email ----------
+  $('pdPrev').addEventListener('click', function () {
+    var w = window.open('', '_blank');
+    api('payday_preview', {}).then(function (j) {
+      if (!w) return toast('Allow pop-ups to see the preview');
+      w.document.open(); w.document.write(j.html.replace('<body', '<title>' + esc(j.subject) + '</title><body')); w.document.close();
+      toast((j.sends ? 'Goes out today' : 'Goes out ' + fmtD(j.date)) + ': “' + j.subject + '”');
+    }).catch(function (e) { if (w) w.close(); if (e.message !== 'locked') toast(e.message); });
+  });
+  $('pdTest').addEventListener('click', function () {
+    var to = prompt('Send a test of the payday email to:', load('tv_pd_test', ''));
+    if (!to) return; store('tv_pd_test', to.trim());
+    api('payday_test', { to: to.trim() }).then(function (j) { toast('Test sent to ' + j.sent_to); })
+      .catch(function (e) { if (e.message !== 'locked') toast(e.message); });
   });
 
   // ---------- toast ----------
