@@ -277,11 +277,9 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
       <div class="card">
         <div class="ph"><div><h3>Payments received</h3><p class="mono" style="margin-top:4px;color:rgba(88,233,255,.8)">- - - $5k / month</p></div><button class="btn sm" id="payB" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Log payment</button></div>
         <form class="panel" id="payF" hidden>
-          <label class="l">Date received<input class="f" type="date" id="pDate" required></label>
-          <label class="l">Amount received ($)<input class="f" type="number" step="0.01" min="0" id="pAmt" required></label>
-          <label class="l">Counts as ($)<input class="f" type="number" step="0.01" min="0" id="pCred" placeholder="Same"></label>
+          <label class="l">Date paid<input class="f" type="date" id="pDate" required></label>
+          <label class="l">Amount paid ($)<input class="f" type="number" step="0.01" min="0" id="pAmt" required></label>
           <label class="l full">Note<input class="f" id="pNote" placeholder="e.g. Binance USDT" maxlength="300"></label>
-          <p class="hint">“Counts as” is what it pays off. A $2,498.01 transfer (fees taken off) counts as $2,500.</p>
           <div class="bt"><button class="btn ghosty sm" type="button" id="payX">Cancel</button><button class="btn sm" type="submit" id="payS">Save payment</button></div>
         </form>
         <div class="bars" id="bars"></div>
@@ -618,13 +616,12 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
   }
   var CHECKW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
 
-  var payEdit = null;
+  var payEdit = null, payOrig = null;
   function openPay(p) {
-    payEdit = p && p.id ? p.id : null;
+    payEdit = p && p.id ? p.id : null; payOrig = payEdit ? p : null;
     $('payF').hidden = false;
     $('pDate').value = (p && p.paid_on) || iso(new Date());
     $('pAmt').value = p && p.amount != null ? p.amount : D.settings.amount;
-    $('pCred').value = p && p.credited != null && Math.abs(p.credited - p.amount) > .009 ? p.credited : '';
     $('pNote').value = (p && p.note) || 'Binance USDT';
     $('payS').textContent = payEdit ? 'Save changes' : 'Save payment';
     if (view !== 'pay') setView('pay');
@@ -632,15 +629,12 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
   }
   $('payB').addEventListener('click', function () { openPay(null); });
   $('payX').addEventListener('click', function () { $('payF').hidden = true; });
-  $('pAmt').addEventListener('input', function () {
-    // fees: within $10 of a whole payment counts as that payment
-    var a = +$('pAmt').value, amt = +D.settings.amount, k = Math.round(a / amt);
-    if (k >= 1 && Math.abs(a - k * amt) <= 10 && Math.abs(a - k * amt) > .009) $('pCred').value = k * amt; else if ($('pCred').value && Math.abs(+$('pCred').value - Math.round(+$('pCred').value / amt) * amt) < .01 && Math.abs(a - +$('pCred').value) > 10) $('pCred').value = '';
-  });
   $('payF').addEventListener('submit', function (e) {
     e.preventDefault();
-    var b = { paid_on: $('pDate').value, amount: +$('pAmt').value, credited: $('pCred').value === '' ? +$('pAmt').value : +$('pCred').value, note: $('pNote').value.trim() };
+    var b = { paid_on: $('pDate').value, amount: +$('pAmt').value, credited: +$('pAmt').value, note: $('pNote').value.trim() };
     if (payEdit) b.id = payEdit;
+    // older entries logged net of fees keep what they counted as, unless the amount is changed
+    if (payOrig && Math.abs(b.amount - payOrig.amount) < .009) b.credited = payOrig.credited;
     save('pay', b, payEdit ? 'Payment updated' : 'Payment logged 💸').then(function () { $('payF').hidden = true; }).catch(function () {});
   });
   $('hist').addEventListener('click', function (e) {
