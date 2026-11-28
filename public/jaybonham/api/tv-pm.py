@@ -11,7 +11,8 @@ Locked twice, like analytics: an admin token (Authorization: Bearer) and the ana
   settings      POST    {amount, every_days, next_due: YYYY-MM-DD, caught_up_on: YYYY-MM-DD, remind_to?}
   payday_preview POST   {date?: YYYY-MM-DD} -> {subject, html, to, sends}: the payday email as it would go
   payday_test   POST    {to}  sends that email (or the next payday's, if nothing is due today) to one address
-  payday        GET     Vercel cron, 7am UTC daily: on a payday, emails remind_to once (_tv_pay.py). No follow-ups.
+  payday        GET     Vercel cron at 15:30 + 16:30 UTC: on a payday, emails remind_to once at 8:30am Jay's time
+                        (Los Angeles; whichever run is 8:30 there, so DST doesn't move it). No follow-ups.
 """
 import datetime
 import hashlib
@@ -136,9 +137,18 @@ def _email(v):
     return v
 
 
+def _la_now():
+    """Jay's local time (US Pacific): UTC-7 from the 2nd Sunday of March to the 1st Sunday of November, else UTC-8."""
+    u = datetime.datetime.utcnow()
+    y = u.year
+    mar = datetime.datetime(y, 3, 8) + datetime.timedelta(days=(6 - datetime.date(y, 3, 8).weekday()) % 7)
+    nov = datetime.datetime(y, 11, 1) + datetime.timedelta(days=(6 - datetime.date(y, 11, 1).weekday()) % 7)
+    dst = mar + datetime.timedelta(hours=10) <= u < nov + datetime.timedelta(hours=9)  # 2am local, in UTC
+    return u - datetime.timedelta(hours=7 if dst else 8)
+
+
 def _today():
-    # The cron runs at 7am UTC, i.e. 7am UK in winter, 8am in summer.
-    return datetime.datetime.utcnow().date().isoformat()
+    return _la_now().date().isoformat()
 
 
 def _money(v):
@@ -314,6 +324,9 @@ class handler(BaseHTTPRequestHandler):
             to = S.get("remind_to") or ""
             r = _tv_pay.build(S, st["payments"], today)
             res = {"ok": True, "date": today.isoformat(), "due": bool(r), "to": bool(to), "dry": dry}
+            if _la_now().hour != 8 and not dry:  # the other of the two daily runs: not 8:30 in LA right now
+                c.close()
+                return self._json(200, dict(res, sent=False, skipped="not 8am hour in Los Angeles"))
             cur.execute("SELECT 1 FROM tv_pay_nudges WHERE sent_on = %s", (today,))
             already = cur.fetchone() is not None
             if r and to and not already and not dry:

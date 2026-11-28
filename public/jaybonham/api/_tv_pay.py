@@ -12,7 +12,7 @@ import os
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
 FROM_EMAIL = os.environ.get("ADMIN_FROM_EMAIL", "info@jaybonham.com")
 FROM_NAME = "Alex's Payday Bot"
-LINK = "https://thetradevault.co/admin/projects#pay"
+LINK = "https://thetradevault.co/admin/projects#paid"  # opens the "log payment" form
 FIRST = datetime.date(2026, 11, 29)  # the first payday it sends on gets PAYDAY[0]
 
 
@@ -95,9 +95,9 @@ def _html(head, intro, line, ps, amt):
 <p %(p)s>%(line)s</p>
 <p %(p)s>%(polite)s</p>
 </td></tr>
-<tr><td style="padding:8px 32px 8px"><a href="%(link)s" style="display:block;text-align:center;background:%(a)s;color:#050A14;text-decoration:none;font:700 17px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:18px 20px;border-radius:999px">Pay Alex %(amt)s &rarr;</a></td></tr>
+<tr><td style="padding:8px 32px 8px"><a href="%(link)s" style="display:block;text-align:center;background:%(a)s;color:#050A14;text-decoration:none;font:700 17px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:18px 20px;border-radius:999px">Mark %(amt)s as paid &rarr;</a></td></tr>
 <tr><td style="padding:16px 32px 28px"><p style="margin:0;font:italic 15px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#8C9AB0">P.S. %(ps)s</p></td></tr>
-<tr><td style="padding:16px 32px 24px;border-top:1px solid #1E2C45"><p style="margin:0;font:12px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#5D6B82">Sent by Alex's Payday Bot at 7am on payday. See you in two weeks.</p></td></tr>
+<tr><td style="padding:16px 32px 24px;border-top:1px solid #1E2C45"><p style="margin:0;font:12px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#5D6B82">Sent by Alex's Payday Bot at 8:30am on payday. See you in two weeks.</p></td></tr>
 </table></td></tr></table></body></html>""" % {
         "a": accent, "tag": tag, "head": html.escape(head), "intro": html.escape(intro), "line": line, "polite": POLITE,
         "link": LINK, "amt": amt, "ps": html.escape(ps), "p": p}

@@ -168,7 +168,7 @@
     },
     {
       "path": "/api/tv-pm?action=payday",
-      "schedule": "0 7 * * *"
+      "schedule": "30 15,16 * * *"
     }
   ]
 }

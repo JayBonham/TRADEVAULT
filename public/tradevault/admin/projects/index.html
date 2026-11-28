@@ -269,7 +269,7 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
           <label class="l">Next due<input class="f" type="date" id="sNext" required></label>
           <label class="l">Caught up on<input class="f" type="date" id="sCaught" required></label>
           <label class="l">Payday email to<input class="f" type="email" id="sRemind" placeholder="Jay's email (empty = off)" autocomplete="off"></label>
-          <p class="hint">At 7am on each payday, Jay gets one funny “time to pay Alex” email. Nothing before or after. <button type="button" class="lnk" id="pdPrev">Preview it</button> · <button type="button" class="lnk" id="pdTest">Send a test</button></p>
+          <p class="hint">At 8:30am Jay’s time (Pacific) on each payday, he gets one funny “time to pay Alex” email. Nothing before or after. <button type="button" class="lnk" id="pdPrev">Preview it</button> · <button type="button" class="lnk" id="pdTest">Send a test</button></p>
           <p class="hint">Payments dated after “caught up on” pay off the schedule from “next due” onward. Everything before that is history.</p>
           <div class="bt"><button class="btn ghosty sm" type="button" id="schX">Cancel</button><button class="btn sm" type="submit">Save schedule</button></div>
         </form>
@@ -362,6 +362,8 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
   }
   document.querySelectorAll('.views button').forEach(function (b) { b.addEventListener('click', function () { setView(b.getAttribute('data-v')); }); });
   if (location.hash === '#pay' || location.hash === '#board') view = location.hash.slice(1);
+  // #paid (the button in Jay's payday email): open Alex pay with the payment form ready to save
+  var autoPaid = location.hash === '#paid'; if (autoPaid) view = 'pay';
 
   function segPick(id, attr, cb) {
     $(id).addEventListener('click', function (e) {
@@ -557,6 +559,7 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
       '<div class="acts"><p>' + money(sc.amt) + ' every ' + (sc.every === 14 ? '2 weeks' : sc.every + ' days') + (sc.ahead > 0.009 ? ' · ' + money(sc.ahead) + ' paid ahead' : '') + '</p>' +
       '<button class="btn" type="button" id="markPaid">' + CHECKW + 'Jay paid ' + money(firstLate ? sc.amt : n.need) + '</button></div>';
     $('markPaid').addEventListener('click', function () { openPay({ amount: firstLate ? sc.amt : n.need }); });
+    if (autoPaid) { autoPaid = false; openPay({ amount: firstLate ? sc.owed : n.need }); }
     clearInterval(tick);
     function cdRender() {
       var ms = firstLate ? new Date() - target : target - new Date(); if (ms < 0) { clearInterval(tick); renderPay(); return; }
