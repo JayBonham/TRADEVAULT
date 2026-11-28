@@ -242,12 +242,12 @@ a{color:inherit}
   <canvas id="bgc" aria-hidden="true"></canvas>
   <header class="top">
     <a class="brand" href="/" aria-label="The Trade Vault"><img src="../assets/tv-icon.png" alt="" width="26" height="26"><img src="../assets/tv-logo.png" alt="The Trade Vault" width="156" height="12"></a>
-    <span class="pill"><i></i>Free chart game</span>
+    <span class="pill" id="introPill"><i></i>Free chart game</span>
   </header>
   <div class="hero">
     <span class="kick mono" id="introKick">Gold · 1-minute · Real charts</span>
-    <h1>Can you spot the <em>setup?</em></h1>
-    <p class="sub">Real gold charts print in front of you, candle by candle. Call the trade before it plays out, then see what our Killshot scanner spotted. 5 charts. About 60 seconds. Get your trader rank.</p>
+    <h1 id="introH">Can you spot the <em>setup?</em></h1>
+    <p class="sub" id="introSub">Real gold charts print in front of you, candle by candle. Call the trade before it plays out, then see what our Killshot scanner spotted. 5 charts. About 60 seconds. Get your trader rank.</p>
     <div class="cta">
       <button class="play" id="playBtn" type="button">Play now <span aria-hidden="true">→</span></button>
       <small>Free. No sign-up to play.</small>
@@ -255,7 +255,7 @@ a{color:inherit}
     <div class="steps" aria-label="How it works">
       <div><b>01</b>Watch the chart print</div>
       <div><b>02</b>Call it: buy, sell or skip</div>
-      <div><b>03</b>Get your rank, Rookie to Sniper</div>
+      <div id="step3"><b>03</b>Get your rank, Rookie to Sniper</div>
     </div>
   </div>
   <p class="foot">Replays of past gold futures charts. Results are hypothetical and in R (multiples of the risk on each trade). Education only, not financial advice.</p>
@@ -295,7 +295,7 @@ a{color:inherit}
   <canvas id="confetti" aria-hidden="true"></canvas>
   <header class="top">
     <a class="brand" href="/" aria-label="The Trade Vault"><img src="../assets/tv-icon.png" alt="" width="26" height="26"><img src="../assets/tv-logo.png" alt="The Trade Vault" width="156" height="12"></a>
-    <span class="pill"><i></i>Pass unlocked</span>
+    <span class="pill" id="endPill"><i></i>Pass unlocked</span>
   </header>
   <div class="endw">
     <span class="kick mono" id="endKick">5 charts · done</span>
@@ -366,6 +366,19 @@ a{color:inherit}
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Killshot challenge (thetradevault.co/challenge, the challenge ads): same game, framed as you vs Killshot,
+  // 3 of 5 (60%) beats it. Everyone can still claim the 7 days.
+  var CH = /[?&]mode=challenge(&|$)/.test(location.search), CH_NEED = 3;
+  if (CH) {
+    document.title = 'Think You Can Beat Killshot? The Killshot Challenge | The Trade Vault';
+    $('introPill').innerHTML = '<i></i>Challenge';
+    $('introH').innerHTML = 'Think you can <em>beat Killshot?</em>';
+    $('introSub').textContent = '5 real gold charts print in front of you, candle by candle. Killshot called all five. Call buy, sell or skip before each trade plays out. Get 3 of 5 right (60%) to beat the challenge and win 7 days of Killshot free.';
+    $('step3').innerHTML = '<b>03</b>Hit 60% to beat the challenge';
+    $('playBtn').innerHTML = 'Take the challenge <span aria-hidden="true">→</span>';
+    $('againBtn').textContent = 'Rematch: 5 new charts ↻';
+    document.querySelector('#scYou span').textContent = 'You · need 3';
+  }
   var C = {
     grid: 'rgba(255,255,255,.045)', axis: '#76849B',
     up: '#EAF0FA', dn: '#2F6BFF', wick: 'rgba(234,240,250,.55)', wickDn: 'rgba(47,107,255,.8)',
@@ -966,8 +979,20 @@ a{color:inherit}
       r.querySelector('.r.ks').style.color = l.ks > 0 ? 'var(--buy)' : 'var(--sell)';
       box.appendChild(r);
     });
+    if (CH) challengeEnd(kw, kR);
     var unlocked = false; try { unlocked = !!localStorage.getItem('bk_lead'); } catch (e) {}
     unlock(unlocked);
+  }
+  function challengeEnd(kw, kR) {
+    var won = G.spot >= CH_NEED, pct = G.spot * 20;
+    $('endPill').innerHTML = '<i></i>' + (won ? 'Challenge beaten' : 'Pass unlocked');
+    $('endKick').textContent = 'Killshot challenge · ' + (G.daily ? 'done' : 'rematch done');
+    $('endH').innerHTML = won ? 'You beat the challenge. <em>7 days free</em> is yours.' : 'Killshot wins this one. <em>Take 7 days free</em> and use it.';
+    $('vYou').textContent = G.spot + '/5'; $('vYouS').textContent = pct + '% · needed 60%';
+    $('vKs').textContent = kw + '/5'; $('vKsS').textContent = (kw * 20) + '% · paid 1:1 · ' + sign(kR) + 'R';
+    $('verdict').innerHTML = won
+      ? '<b>' + pct + '%. Challenge beaten.</b> You matched Killshot on ' + G.spot + ' of 5. It printed every arrow the moment the setup formed, so with it on your chart you catch these even when you\'re away from the screen.'
+      : '<b>' + G.spot + ' of 5 (' + pct + '%). So close.</b> Killshot printed an arrow on all five as they formed and ' + kw + ' of 5 paid 1:1. Hit Rematch below, or take Killshot for 7 days free and let it read them for you.';
   }
   function confetti() {
     if (RM) return;
