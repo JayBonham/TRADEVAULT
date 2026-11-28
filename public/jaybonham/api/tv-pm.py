@@ -304,6 +304,7 @@ class handler(BaseHTTPRequestHandler):
             if not ok:
                 return {"ok": False, "error": "Couldn't send: " + why}
             out["sent_to"] = to
+            out["result"] = why
         return out
 
     def _payday(self):

@@ -675,8 +675,8 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
   $('pdTest').addEventListener('click', function () {
     var to = prompt('Send a test of the payday email to:', load('tv_pd_test', ''));
     if (!to) return; store('tv_pd_test', to.trim());
-    api('payday_test', { to: to.trim() }).then(function (j) { toast('Test sent to ' + j.sent_to); })
-      .catch(function (e) { if (e.message !== 'locked') toast(e.message); });
+    api('payday_test', { to: to.trim() }).then(function (j) { toast('Test sent to ' + j.sent_to + ' (' + j.result + '). Check spam too.', null, null, 9000); })
+      .catch(function (e) { if (e.message !== 'locked') toast(e.message, null, null, 15000); });
   });
 
   // ---------- toast ----------

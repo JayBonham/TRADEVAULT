@@ -11,7 +11,7 @@ import os
 import base64
 
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
-FROM_EMAIL = os.environ.get("ADMIN_FROM_EMAIL", "info@jaybonham.com")
+FROM_EMAIL = "jay@jaybonham.com"  # the one verified sender in Brevo (an unverified one gets refused)
 FROM_NAME = "Alex's Payday Bot"
 TO = os.environ.get("TV_PAYDAY_TO") or base64.b64decode("Ym9uaGFtLmpheUBnbWFpbC5jb20=").decode()
 LINK = "https://thetradevault.co/admin/projects#paid"  # opens the "log payment" form
@@ -112,5 +112,10 @@ def send(to, subject, body):
         "subject": subject, "htmlContent": body, "tags": ["tv-payday"]}),
         {"accept": "application/json", "content-type": "application/json", "api-key": BREVO_API_KEY})
     r = c.getresponse()
-    raw = r.read().decode(errors="replace")[:200]
-    return r.status < 300, ("sent" if r.status < 300 else "brevo %s %s" % (r.status, raw))
+    raw = r.read().decode(errors="replace")[:300]
+    if r.status < 300:
+        try:
+            return True, "sent, Brevo id " + str(json.loads(raw).get("messageId", "?"))
+        except ValueError:
+            return True, "sent"
+    return False, "Brevo said %s: %s" % (r.status, raw)
