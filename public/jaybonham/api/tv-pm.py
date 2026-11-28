@@ -297,8 +297,6 @@ class handler(BaseHTTPRequestHandler):
             to = _email(b.get("to"))
             if not to:
                 return {"ok": False, "error": "Enter an email to send the test to."}
-            if not _tv_pay.BREVO_API_KEY:
-                return {"ok": False, "error": "BREVO_API_KEY is not set"}
             ok, why = _tv_pay.send(to, "[Test] " + r["subject"], r["html"])
             log("TV_PAYDAY_TEST", to, why)
             if not ok:

@@ -11,7 +11,9 @@ import os
 import base64
 
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
-FROM_EMAIL = "jay@jaybonham.com"  # the one verified sender in Brevo (an unverified one gets refused)
+GHL_API_KEY = os.environ.get("GHL_API_KEY", "")
+GHL_LOCATION = "gjD9eQ5iWb8X6zNbltKP"
+FROM_EMAIL = "jay@jaybonham.com"  # Brevo fallback: the one verified sender there (an unverified one gets refused)
 FROM_NAME = "Alex's Payday Bot"
 TO = os.environ.get("TV_PAYDAY_TO") or base64.b64decode("Ym9uaGFtLmpheUBnbWFpbC5jb20=").decode()
 LINK = "https://thetradevault.co/admin/projects#paid"  # opens the "log payment" form
@@ -105,7 +107,36 @@ def _html(head, intro, line, ps, amt):
         "link": LINK, "amt": amt, "ps": html.escape(ps), "p": p}
 
 
-def send(to, subject, body):
+def _ghl(method, path, body, version="2021-07-28"):
+    c = http.client.HTTPSConnection("services.leadconnectorhq.com", timeout=10)
+    c.request(method, path, json.dumps(body), {"Authorization": "Bearer " + GHL_API_KEY, "Version": version,
+                                               "Content-Type": "application/json", "Accept": "application/json"})
+    r = c.getresponse()
+    raw = r.read().decode(errors="replace")
+    try:
+        return r.status, json.loads(raw or "{}"), raw
+    except ValueError:
+        return r.status, {}, raw
+
+
+def send_ghl(to, subject, body):
+    """GHL Conversations API: email the contact straight from GHL (its own sending domain)."""
+    if not GHL_API_KEY:
+        return False, "GHL_API_KEY not set"
+    st, d, raw = _ghl("POST", "/contacts/upsert", {"locationId": GHL_LOCATION, "email": to})
+    cid = (d.get("contact") or {}).get("id")
+    if not cid:
+        return False, "GHL contact %s: %s" % (st, raw[:200])
+    st, d, raw = _ghl("POST", "/conversations/messages",
+                      {"type": "Email", "contactId": cid, "subject": subject, "html": body}, "2021-04-15")
+    if st < 300:
+        return True, "sent via GHL, id " + str(d.get("messageId") or d.get("emailMessageId") or "?")
+    return False, "GHL said %s: %s" % (st, raw[:200])
+
+
+def send_brevo(to, subject, body):
+    if not BREVO_API_KEY:
+        return False, "BREVO_API_KEY not set"
     c = http.client.HTTPSConnection("api.brevo.com", timeout=10)
     c.request("POST", "/v3/smtp/email", json.dumps({
         "sender": {"name": FROM_NAME, "email": FROM_EMAIL}, "to": [{"email": to}],
@@ -115,7 +146,22 @@ def send(to, subject, body):
     raw = r.read().decode(errors="replace")[:300]
     if r.status < 300:
         try:
-            return True, "sent, Brevo id " + str(json.loads(raw).get("messageId", "?"))
+            return True, "sent via Brevo, id " + str(json.loads(raw).get("messageId", "?"))
         except ValueError:
-            return True, "sent"
+            return True, "sent via Brevo"
     return False, "Brevo said %s: %s" % (r.status, raw)
+
+
+def send(to, subject, body):
+    """GHL first; if GHL refuses, Brevo, so the email still goes. -> (ok, what happened)"""
+    try:
+        ok, why = send_ghl(to, subject, body)
+    except Exception as e:
+        ok, why = False, "GHL error %s" % e
+    if ok:
+        return ok, why
+    try:
+        ok2, why2 = send_brevo(to, subject, body)
+    except Exception as e:
+        ok2, why2 = False, "Brevo error %s" % e
+    return ok2, why + " | fallback: " + why2
