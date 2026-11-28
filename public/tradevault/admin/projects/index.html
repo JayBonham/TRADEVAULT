@@ -268,7 +268,6 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
           <label class="l">Every (days)<input class="f" type="number" min="1" max="62" id="sEvery" required></label>
           <label class="l">Next due<input class="f" type="date" id="sNext" required></label>
           <label class="l">Caught up on<input class="f" type="date" id="sCaught" required></label>
-          <label class="l">Payday email to<input class="f" type="email" id="sRemind" placeholder="Jay's email (empty = off)" autocomplete="off"></label>
           <p class="hint">At 8:30am Jay’s time (Pacific) on each payday, he gets one funny “time to pay Alex” email. Nothing before or after. <button type="button" class="lnk" id="pdPrev">Preview it</button> · <button type="button" class="lnk" id="pdTest">Send a test</button></p>
           <p class="hint">Payments dated after “caught up on” pay off the schedule from “next due” onward. Everything before that is history.</p>
           <div class="bt"><button class="btn ghosty sm" type="button" id="schX">Cancel</button><button class="btn sm" type="submit">Save schedule</button></div>
@@ -656,12 +655,12 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
   });
   $('schB').addEventListener('click', function () {
     var S = D.settings; $('schF').hidden = !$('schF').hidden;
-    $('sAmt').value = S.amount; $('sEvery').value = S.every_days; $('sNext').value = S.next_due; $('sCaught').value = S.caught_up_on; $('sRemind').value = S.remind_to || '';
+    $('sAmt').value = S.amount; $('sEvery').value = S.every_days; $('sNext').value = S.next_due; $('sCaught').value = S.caught_up_on;
   });
   $('schX').addEventListener('click', function () { $('schF').hidden = true; });
   $('schF').addEventListener('submit', function (e) {
     e.preventDefault();
-    save('settings', { amount: +$('sAmt').value, every_days: +$('sEvery').value, next_due: $('sNext').value, caught_up_on: $('sCaught').value, remind_to: $('sRemind').value.trim() }, 'Schedule saved').then(function () { $('schF').hidden = true; }).catch(function () {});
+    save('settings', { amount: +$('sAmt').value, every_days: +$('sEvery').value, next_due: $('sNext').value, caught_up_on: $('sCaught').value }, 'Schedule saved').then(function () { $('schF').hidden = true; }).catch(function () {});
   });
 
   // ---------- payday email ----------

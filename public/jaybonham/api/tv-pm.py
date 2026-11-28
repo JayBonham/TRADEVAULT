@@ -8,10 +8,10 @@ Locked twice, like analytics: an admin token (Authorization: Bearer) and the ana
   task_delete   POST    {id}
   pay           POST    {id?, paid_on: YYYY-MM-DD, amount, credited, note}
   pay_delete    POST    {id}
-  settings      POST    {amount, every_days, next_due: YYYY-MM-DD, caught_up_on: YYYY-MM-DD, remind_to?}
+  settings      POST    {amount, every_days, next_due: YYYY-MM-DD, caught_up_on: YYYY-MM-DD}
   payday_preview POST   {date?: YYYY-MM-DD} -> {subject, html, to, sends}: the payday email as it would go
   payday_test   POST    {to}  sends that email (or the next payday's, if nothing is due today) to one address
-  payday        GET     Vercel cron at 15:30 + 16:30 UTC: on a payday, emails remind_to once at 8:30am Jay's time
+  payday        GET     Vercel cron at 15:30 + 16:30 UTC: on a payday, emails Jay (_tv_pay.TO) once at 8:30am Jay's time
                         (Los Angeles; whichever run is 8:30 there, so DST doesn't move it). No follow-ups.
 """
 import datetime
@@ -263,8 +263,7 @@ class handler(BaseHTTPRequestHandler):
                 cur.execute("DELETE FROM tv_pay_payments WHERE id=%s", (int(b.get("id") or 0),))
             elif a == "settings":
                 st = {"amount": _money(b.get("amount")), "every_days": max(1, min(62, int(b.get("every_days") or 14))),
-                      "next_due": _date(b.get("next_due"), True), "caught_up_on": _date(b.get("caught_up_on"), True),
-                      "remind_to": _email(b.get("remind_to"))}
+                      "next_due": _date(b.get("next_due"), True), "caught_up_on": _date(b.get("caught_up_on"), True)}
                 cur.execute("""INSERT INTO tv_pay_settings (k, v) VALUES ('schedule', %s)
                                ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v""", (json.dumps(st),))
             else:
@@ -293,7 +292,7 @@ class handler(BaseHTTPRequestHandler):
         if not r:
             return {"ok": False, "error": "No payday coming up on the schedule."}
         out = {"ok": True, "subject": r["subject"], "html": r["html"], "date": day.isoformat(), "sends": sends,
-               "to": S.get("remind_to") or ""}
+               "to": _tv_pay.TO}
         if a == "payday_test":
             to = _email(b.get("to"))
             if not to:
@@ -321,7 +320,7 @@ class handler(BaseHTTPRequestHandler):
             cur = c.cursor()
             st = self._all(cur)
             S, today = st["settings"], datetime.date.fromisoformat(_today())
-            to = S.get("remind_to") or ""
+            to = _tv_pay.TO
             r = _tv_pay.build(S, st["payments"], today)
             res = {"ok": True, "date": today.isoformat(), "due": bool(r), "to": bool(to), "dry": dry}
             if _la_now().hour != 8 and not dry:  # the other of the two daily runs: not 8:30 in LA right now

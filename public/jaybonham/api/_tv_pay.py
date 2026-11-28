@@ -1,17 +1,19 @@
 """Alex's payday reminder: works out from the pay tracker (tv_pay_*) whether a payment is due today, and builds the morning email to Jay. Used by tv-pm.py (cron action=payday, preview, test). One email on the morning
 of each payday, nothing else..
 
-The recipient lives in the schedule settings (remind_to), never in this public repo.
+Always goes to Jay (TO). It's base64 here only so scrapers reading this public repo don't harvest it.
 """
 import datetime
 import html
 import http.client
 import json
 import os
+import base64
 
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
 FROM_EMAIL = os.environ.get("ADMIN_FROM_EMAIL", "info@jaybonham.com")
 FROM_NAME = "Alex's Payday Bot"
+TO = os.environ.get("TV_PAYDAY_TO") or base64.b64decode("Ym9uaGFtLmpheUBnbWFpbC5jb20=").decode()
 LINK = "https://thetradevault.co/admin/projects#paid"  # opens the "log payment" form
 FIRST = datetime.date(2026, 11, 29)  # the first payday it sends on gets PAYDAY[0]
 
