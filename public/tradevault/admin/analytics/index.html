@@ -1142,7 +1142,7 @@ td .tiers i{width:7px;height:7px;border-radius:2px;display:inline-block}
     var E = (GAME.events || []).filter(function (r) { return inW(r[0] * 1000); });
     var C = (GAME.claims || []).filter(function (r) { return inW(r[0] * 1000); });
     var sum = function (ev, step) { return E.reduce(function (s, r) { return s + (r[1] === ev && (step == null || r[2] === step) ? r[5] : 0); }, 0); };
-    var visits = sum('view'), starts = sum('start'), fin = sum('finish'), again = sum('again');
+    var visits = sum('view'), starts = sum('start'), fin = sum('finish'), again = sum('again'), tClick = sum('trial');
     var rounds = [1, 2, 3, 4, 5].map(function (k) { return sum('round', k); });
     var claims = C.length, phones = C.filter(function (r) { return r[4]; }).length, joined = C.filter(function (r) { return r[5]; }).length, paidN = C.filter(function (r) { return r[6]; }).length;
     var pc = function (n, d) { return d ? Math.round(n / d * 100) + '%' : '—'; };
@@ -1151,7 +1151,7 @@ td .tiers i{width:7px;height:7px;border-radius:2px;display:inline-block}
     C.forEach(function (r) { var st = gStatus(r); if (/^Paying/.test(st)) gSt.pay++; else if (st === 'Cancelled' || st === 'Trial · cancelled') gSt.out++; });
     // funnel: each step as a share of visits, with what was lost since the step before
     var steps = [['Opened the game', visits], ['Pressed Play', starts]].concat(rounds.map(function (n, i) { return ['Answered chart ' + (i + 1), n]; }))
-      .concat([['Saw their score', fin], ['Claimed the pass', claims, 1], ['Joined', joined, 1]]);
+      .concat([['Finished all 5', fin], ['Gave email (to see results)', claims, 1], ['Clicked 7 days free', tClick], ['Joined', joined, 1]]);
     var top = Math.max(visits, starts, claims, 1);
     var funnel = '<div class="gf">' + steps.map(function (st, i) {
       var prev = i ? steps[i - 1][1] : 0, drop = i && prev ? Math.round((1 - st[1] / prev) * 100) : null;
@@ -1178,23 +1178,23 @@ td .tiers i{width:7px;height:7px;border-radius:2px;display:inline-block}
         tile('Visits · ' + esc(lab), int(visits), 'people who opened the game') +
         tile('Played', int(starts), pc(starts, visits) + ' of visits' + (again ? ' · ' + int(again) + ' played again' : '')) +
         tile('Finished all 5', int(fin), pc(fin, starts) + ' of players') +
-        tile('Claimed the pass', int(claims), (fin ? pc(claims, fin) + ' of finishers · ' : '') + int(phones) + ' left a phone') +
-        tile('Joined Trade Vault', int(joined), pc(joined, claims) + ' of claims · ' + int(gSt.pay) + ' paying' + (gSt.out ? ' · ' + int(gSt.out) + ' cancelled' : '')) +
+        tile('Gave their email', int(claims), (fin ? pc(claims, fin) + ' of finishers · ' : '') + int(phones) + ' left a phone' + (tClick ? ' · ' + int(tClick) + ' clicked 7 days free' : '')) +
+        tile('Joined Trade Vault', int(joined), pc(joined, claims) + ' of emails · ' + int(gSt.pay) + ' paying' + (gSt.out ? ' · ' + int(gSt.out) + ' cancelled' : '')) +
       '</div>' +
       '<div class="tr-two">' +
         '<div><h3>Where people drop off · ' + esc(lab) + ' <span style="font-weight:400;color:var(--tx-mute)">(% lost at each step)</span></h3>' + funnel +
-          (rankTxt ? '<div class="tr-note">Ranks of people who claimed: ' + esc(rankTxt) + '</div>' : '') + '</div>' +
+          (rankTxt ? '<div class="tr-note">Ranks of people who gave their email: ' + esc(rankTxt) + '</div>' : '') + '</div>' +
         '<div><h3>Plays by ' + granOf(w) + '</h3><div class="tr-days">' +
           bs.map(function (d, i) {
             return '<div class="col" title="' + esc(d.label + ': ' + d.n + ' play' + (d.n === 1 ? '' : 's') + ', ' + d.c + ' claim' + (d.c === 1 ? '' : 's')) + '"><span class="n">' + (d.n || '') + '</span><div class="stk">' +
               (d.n ? '<i style="height:' + Math.max(3, d.n / maxN * 80) + 'px;background:var(--acc)"></i>' : '') + '</div><span class="d">' + (i % every === 0 ? esc(d.tick) : '&nbsp;') + '</span></div>';
           }).join('') + '</div>' +
-          (keys.length ? '<h3 style="margin-top:18px">By source · ' + esc(lab) + '</h3><div class="tw"><table class="sm"><thead><tr><th style="text-align:left">Source</th><th>Visits</th><th>Played</th><th>All 5</th><th>Claimed</th><th>Joined</th><th>Visit → claim</th></tr></thead><tbody>' +
+          (keys.length ? '<h3 style="margin-top:18px">By source · ' + esc(lab) + '</h3><div class="tw"><table class="sm"><thead><tr><th style="text-align:left">Source</th><th>Visits</th><th>Played</th><th>All 5</th><th>Emails</th><th>Joined</th><th>Visit → email</th></tr></thead><tbody>' +
             keys.map(function (k) { var o = S[k]; return '<tr><td style="text-align:left">' + esc(k) + '</td><td>' + int(o.v) + '</td><td>' + int(o.s) + '</td><td>' + int(o.f) + '</td><td>' + int(o.c) + '</td><td>' + int(o.j) + '</td><td>' + (o.v ? pc(o.c, o.v) : '—') + '</td></tr>'; }).join('') +
             '</tbody></table></div>' : '<div class="tr-note">Nobody opened the game in the ' + esc(w.label || lab) + '.</div>') +
         '</div>' +
       '</div>' +
-      (C.length ? '<details class="gc"' + (gOpen ? ' open' : '') + '><summary>People who claimed · ' + esc(lab) + ' <span>' + int(C.length) + (C.length === 1 ? ' person' : ' people') + ' · names and emails</span></summary><div class="tw"><table class="sm" id="gClaims"><thead><tr><th style="text-align:left">When</th><th style="text-align:left">Name</th><th style="text-align:left">Email</th><th style="text-align:left">Came from</th><th style="text-align:left">Rank</th><th>Status now</th></tr></thead><tbody>' +
+      (C.length ? '<details class="gc"' + (gOpen ? ' open' : '') + '><summary>People who gave their email · ' + esc(lab) + ' <span>' + int(C.length) + (C.length === 1 ? ' person' : ' people') + ' · names and emails</span></summary><div class="tw"><table class="sm" id="gClaims"><thead><tr><th style="text-align:left">When</th><th style="text-align:left">Name</th><th style="text-align:left">Email</th><th style="text-align:left">Came from</th><th style="text-align:left">Rank</th><th>Status now</th></tr></thead><tbody>' +
         C.slice().sort(function (a, b) { return b[0] - a[0]; }).slice(0, gShow).map(function (r) {
           return '<tr><td style="text-align:left;white-space:nowrap">' + esc(new Date(r[0] * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</td>' +
             '<td style="text-align:left">' + esc(r[8] || '—') + '</td><td style="text-align:left">' + esc(r[9] || '') + '</td><td style="text-align:left">' + esc(gKey(r[1], r[2])) + '</td>' +

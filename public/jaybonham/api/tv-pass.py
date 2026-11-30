@@ -6,7 +6,7 @@ POST {name, email, phone?, score, rank, aff?, ref?, utm_*}
     A GHL workflow on tv-pass-claimed sends the "activate your 7 days" emails/texts.
 
 POST ?ev=1 {vid, ev, step, aff?, ref?, utm_*}   (sendBeacon from the game, no personal data)
-    One row per visit (vid = random id per browser tab) and step: view, start, round 1-5, finish, claim, again.
+    One row per visit (vid = random id per browser tab) and step: view, start, round 1-5, finish, claim (gave their email to see results), trial (clicked "Start my 7 days free"), again.
 GET ?stats=1  (admin token + analytics password, like /api/tv-ads)
     -> {ok, events: [[hour_epoch, ev, step, src, ad, n]], claims: [[ts, src, ad, rank, phone, joined, paid, id, name, email]], since}
     claims are deduped per email; joined = a Trade Vault purchase or trial for that email from a day before the
@@ -32,7 +32,7 @@ ORIGINS = {"https://thetradevault.co", "https://www.thetradevault.co", "https://
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
 AFF_RE = re.compile(r"^[a-z0-9_]{3,20}$")
 RANKS = {"rookie", "apprentice", "trader", "sharpshooter", "sniper"}
-EVENTS = {"view", "start", "round", "finish", "claim", "again"}
+EVENTS = {"view", "start", "round", "finish", "claim", "trial", "again"}
 VID_RE = re.compile(r"^[a-z0-9]{6,32}$")
 # Same lock as analytics / tv-ads (salted hash only; env TV_ANALYTICS_PASSWORD replaces it when set).
 PASS_SALT = "1cd0c4abafd232acb8a6124e4e3ba085"
