@@ -557,13 +557,13 @@ td.who span{display:block;font-size:12.5px;color:var(--tx-mute);margin-top:2px}
       var gave = L && L.status === 'ok' && ago < F.window_days, held = L && L.status === 'grace' && ago < 20 && L.until && new Date(L.until) > Date.now();
       var got = F.count >= F.needed, left = F.needed - F.count;
       $('barFree').classList.toggle('done', !!gave || got);
-      $('freeT').textContent = gave ? 'Your membership is free this month' : held ? 'Your renewal is on hold' : got ? 'Your next month is free' : 'Free membership';
+      $('freeT').textContent = gave || got ? 'Your membership is now free' : held ? 'Your renewal is on hold' : 'Free membership';
       $('freeN').textContent = fn + ' / ' + F.needed + ' paying';
       $('freeF').style.width = (100 * fn / F.needed) + '%';
       $('freeP').textContent = gave
-        ? 'Your renewal wasn’t charged to your card' + (L.until ? '. Next renewal: ' + date(L.until) : '') + '. It\u2019s on us, nothing comes off your commission. Keep ' + F.needed + ' paying every month and it stays that way.'
+        ? 'You won\u2019t be billed for your membership as long as you have ' + F.needed + '+ paying members each month' + (L.until ? ': your ' + date(L.until) + ' renewal is covered automatically if you still have ' + F.needed + ' then' : '') + '. It\u2019s on us, nothing comes off your commission.'
         : held ? 'You have ' + F.count + ' paying and members in their free trial who pay soon, so we moved your renewal to ' + date(L.until) + ' to let their payments land first. Reach ' + F.needed + ' by then and that month is free.'
-        : got ? 'You have ' + F.count + ' paying Community or Elite members this month. Your next renewal is free: we add the free days just before it.'
+        : got ? 'You have ' + F.count + ' paying Community or Elite members. You won\u2019t be billed for your membership as long as you keep ' + F.needed + '+ paying each month: we cover each renewal automatically just before it. Nothing comes off your commission.'
         : left + ' more paying Community or Elite member' + (left === 1 ? '' : 's') + ' this month and your own membership is free. Members in their free trial count once they pay on day 8' + (F.trials ? ' (you have ' + F.trials + ' in trial now)' : '') + '. If they pay within ' + F.grace_days + ' days after your renewal, we hold your renewal for them. Tools members don’t count.';
     }
     var top = P.personals >= P.tier_count;
