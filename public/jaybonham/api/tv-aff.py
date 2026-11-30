@@ -10,8 +10,10 @@
   code_check GET    ?code=                    -> {available} is this link name free (the signup form asks as they fill it in)
   click      POST   code                      count a visit from an affiliate link
   payout     POST   (Bearer affiliate token)  request payout of everything ready
-  free_months GET   (Vercel cron, daily)      free month: an affiliate with 5+ confirmed members this month gets their
-                                              billing period added as free days on Whop just before their own renewal
+  free_months GET   (Vercel cron, 4-hourly)   free month: 5+ paying members this month and the affiliate's own renewal
+                                              isn't billed (free days on Whop), its price comes off their commission;
+                                              short but trials about to pay: renewal held up to 5 days. ?dry=1 = report only
+  free_month POST   (Bearer admin token)      {id, dry?}  give that affiliate the free month now (same deduction)
   profile    POST   (Bearer affiliate token)  {payout_method, payout} save where to be paid
   admin      GET    (Bearer admin token)      affiliates, payouts, settings
              PATCH  (Bearer admin token)      {id, status?, custom_pct?}   status: active|paused|rejected
@@ -41,6 +43,7 @@ from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, os.path.dirname(__file__))
 import _tv_aff as A
+import _tv_free as F
 import _tv_upgrade as U
 import _tv_whop as W
 from _auth import verify_token
@@ -109,6 +112,8 @@ class handler(BaseHTTPRequestHandler):
             return self._claim()
         if a == "bonus":
             return self._admin_bonus()
+        if a == "free_month":
+            return self._admin_free_month()
         if a == "view_as":
             return self._admin_view_as()
         if a == "unlink":
@@ -334,7 +339,8 @@ class handler(BaseHTTPRequestHandler):
                 st = r[4]
                 if st == "pending":
                     st = "requested" if r[9] else ("held" if not r[6] else ("payable" if can_pay else "locked"))
-                coms.append({"member": who(r[0]) if r[7] != "bonus" else "Bonus", "email": A.mask(r[0]) if r[7] != "bonus" else "", "product": r[1], "amount": float(r[2]),
+                own = {"bonus": "Bonus", "free_month": "Free month"}.get(r[7])  # not a member's payment
+                coms.append({"member": own or who(r[0]), "email": "" if own else A.mask(r[0]), "product": r[1], "amount": float(r[2]),
                              "commission": float(r[3]), "status": st, "at": r[5].isoformat(), "kind": r[7], "pct": r[8]})
             cur.execute("""SELECT id, amount_usd, method, details, status, reference, requested_at, decided_at
                              FROM tv_aff_payouts WHERE affiliate_id = %s ORDER BY requested_at DESC LIMIT 50""", (aff,))
@@ -345,7 +351,8 @@ class handler(BaseHTTPRequestHandler):
             claims = [{"email": r[0], "name": r[1] or "", "status": r[2], "reason": r[3] or "", "at": _iso(r[4]),
                        "decided_at": _iso(r[5])} for r in cur.fetchall()]
             free = {"count": A.confirmed_members(cur, aff), "needed": A.FREE_COUNT, "window_days": A.FREE_WINDOW,
-                    "last": A.last_free_month(cur, aff)}
+                    "last": A.last_free_month(cur, aff), "grace_days": F.GRACE_MAX,
+                    "trials": sum(1 for r in refs if r["trial"] and not r["trial_cancelling"])}
             c.commit()
             c.close()
             self._json(200, {
@@ -445,66 +452,52 @@ class handler(BaseHTTPRequestHandler):
             A.log("TV_AFF_PAYOUT_ERR:", e)
             self._json(500, {"error": "Could not request your payout. Please try again."})
 
-    # ---------- free membership: 5 confirmed members in a month ----------
+    # ---------- free membership: 5 paying members this month (logic in _tv_free.py) ----------
     def _free_months(self):
-        """Daily (Vercel cron). For each active affiliate with FREE_COUNT+ confirmed members this month whose own
-        TradeVault membership renews within 3 days, add that billing period as free days on Whop, so the renewal
-        isn't charged. Once per renewal (tv_aff_free_months)."""
+        """Vercel cron (every 4 hours): free month or renewal hold for each active affiliate that's due one."""
         secret = os.environ.get("CRON_SECRET", "")
         ok = (secret and self._bearer() == secret) or verify_token(self._bearer()) \
             or (not secret and "vercel-cron" in (self.headers.get("User-Agent") or ""))
         if not ok:
             return self._json(401, {"error": "unauthorized"})
-        import datetime
-        now = datetime.datetime.now(datetime.timezone.utc)
-        report = []
+        dry = (parse_qs(urlparse(self.path).query).get("dry") or [""])[0] == "1"
+        report, ctx = [], {}
         try:
             c = A.conn()
             cur = c.cursor()
-            cur.execute(A.FREE_TABLE)
-            cur.execute("SELECT id, name, email FROM tv_affiliates WHERE status = 'active'")
-            affs = cur.fetchall()
-            plans = None
-            for aid, name, email in affs:
-                n = A.confirmed_members(cur, aid)
-                if n < A.FREE_COUNT:
-                    continue
-                email = (email or "").strip().lower()
-                plans = plans or U.tier_plans(cur)
-                best = U.current(cur, email, plans)
-                if not best:
-                    report.append({"id": aid, "skip": "no membership on " + email}); continue
-                m, tier = best
-                if m.get("cancel_at_period_end"):
-                    report.append({"id": aid, "skip": "cancelling"}); continue
-                end = U._ts(m.get("renewal_period_end") or m.get("current_period_end"))
-                if not end or not (now < end <= now + datetime.timedelta(days=3)):
-                    report.append({"id": aid, "skip": "renews " + (end.isoformat()[:10] if end else "?")}); continue
-                cur.execute("SELECT 1 FROM tv_aff_free_months WHERE membership_id = %s AND renews_before = %s AND status = 'ok'", (m["id"], end))
-                if cur.fetchone():
-                    continue
-                days = int(m.get("billing_period_days") or (plans.get(tier) or {}).get("period") or 30)
-                days = days if 1 <= days <= 366 else 30
+            cur.execute("SELECT id FROM tv_affiliates WHERE status = 'active' ORDER BY id")
+            ids = [r[0] for r in cur.fetchall()]
+            for aid in ids:
                 try:
-                    out = W.whop("POST", "/api/v1/memberships/%s/add_free_days" % m["id"], {"free_days": days})
-                    after = U._ts((out or {}).get("renewal_period_end") or (out or {}).get("current_period_end")) or end + datetime.timedelta(days=days)
-                    cur.execute("""INSERT INTO tv_aff_free_months (affiliate_id, membership_id, tier, days, renews_before, renews_after, confirmed, status)
-                                   VALUES (%s, %s, %s, %s, %s, %s, %s, 'ok')""", (aid, m["id"], tier, days, end, after, n))
-                    c.commit()
-                    A.ghl_tag(email, name, ["tv-affiliate-free-month"], again=True)
-                    A.log("TV_AFF_FREE_MONTH", aid, m["id"], days, n)
-                    report.append({"id": aid, "free_days": days, "confirmed": n})
+                    r = F.check(cur, aid, dry=dry, ctx=ctx)
                 except Exception as e:
-                    cur.execute("""INSERT INTO tv_aff_free_months (affiliate_id, membership_id, tier, days, renews_before, confirmed, status, error)
-                                   VALUES (%s, %s, %s, %s, %s, %s, 'error', %s)""", (aid, m["id"], tier, days, end, n, str(e)[:400]))
-                    c.commit()
-                    A.log("TV_AFF_FREE_MONTH_ERR", aid, e)
-                    report.append({"id": aid, "error": str(e)[:200]})
+                    c.rollback()
+                    r = {"id": aid, "result": "error", "why": str(e)[:200]}
+                    A.log("TV_AFF_FREE_CHECK_ERR", aid, e)
+                if r.get("result") != "skip" or r.get("membership"):  # skip the ones never looked up on Whop
+                    report.append(r)
             c.close()
-            self._json(200, {"ok": True, "checked": len(affs), "report": report})
+            self._json(200, {"ok": True, "checked": len(ids), "dry": dry, "report": report})
         except Exception as e:
             A.log("TV_AFF_FREE_MONTHS_ERR:", e)
             self._json(500, {"error": str(e)[:300]})
+
+    def _admin_free_month(self):
+        """Admin "Give free month": {id, dry?}. dry says what it would do (membership, renewal, days, deduction)."""
+        if not self._admin():
+            return
+        b = self._body()
+        try:
+            c = A.conn()
+            cur = c.cursor()
+            r = F.check(cur, int(b.get("id") or 0), force=True, dry=bool(b.get("dry")))
+            c.close()
+        except Exception as e:
+            A.log("TV_AFF_FREE_ADMIN_ERR:", e)
+            return self._json(500, {"error": str(e)[:300]})
+        if r.get("result") in ("skip", "error"):
+            return self._json(400, {"error": r.get("why") or "Couldn't give the free month.", "detail": r})
+        self._json(200, dict(r, ok=True))
 
     def _profile(self):
         aff = self._aff()

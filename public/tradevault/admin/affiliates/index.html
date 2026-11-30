@@ -71,6 +71,8 @@
 .cnote{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px solid var(--hair);font-size:14px;color:var(--tx-dim);white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* detail drawer */
+.freebox{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:16px 0 0;padding:14px 16px;border:1px solid var(--hair);border-radius:14px}
+.freebox>div{min-width:0;flex:1 1 260px}
 .assign{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}.assign .inp{flex:1;min-width:200px}.assign+.help{margin-top:6px}
 .drawer{position:fixed;inset:0;z-index:50;display:flex;justify-content:flex-end;background:rgba(2,6,14,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .drawer .panel{width:min(760px,100%);height:100%;overflow:auto;background:var(--g1);border-left:1px solid var(--hair-2);padding:24px max(22px,env(safe-area-inset-right,0px)) 40px 26px}
@@ -220,6 +222,7 @@
 <div class="drawer" id="drawer" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="dName">
   <div class="hd"><div><span class="eyebrow">Affiliate</span><h2 id="dName"></h2><p class="muted" id="dSub" style="font-size:14px;margin-top:6px"></p></div><button class="btn-g btn-sm" id="dClose" type="button">Close</button></div>
   <div class="kv" id="dKv"></div>
+  <div class="freebox"><div><b>Free month</b><p class="help" id="dFreeP" style="margin:4px 0 0"></p></div><button class="btn-g btn-sm" id="dFreeGo" type="button">Give free month</button></div>
   <div class="qa" id="dApp"></div>
   <div class="sech sec"><h2>Members</h2><span class="mono" id="dRefN"></span></div>
   <div class="tw"><table><thead><tr><th>Joined</th><th>Member</th><th>Plan</th><th class="r">Paid so far</th><th></th></tr></thead><tbody id="dRefs"></tbody></table></div>
@@ -236,7 +239,7 @@
   try { token = localStorage.getItem('tv_token') || ''; } catch (e) {}
   if (!token) { location.replace('/admin-login'); return; }
   var $ = function (id) { return document.getElementById(id); };
-  var money = function (v) { return '$' + Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var money = function (v) { v = Number(v || 0); return (v < 0 ? '\u2212$' : '$') + Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var date = function (iso) { var d = new Date(iso); return iso && !isNaN(d) ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'; };
   var cap = function (s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; };
   var D = null;
@@ -256,7 +259,7 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(cls, text, fn) { var b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', function () { fn(b); }); return b; }
   function pill(text, kind) { return el('span', 'pill ' + (kind || ''), text); }
-  function toast(msg, bad) { var t = el('div', 'toast' + (bad ? ' bad' : ''), msg); document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2600); }
+  function toast(msg, bad, ms) { var t = el('div', 'toast' + (bad ? ' bad' : ''), msg); document.body.appendChild(t); setTimeout(function () { t.remove(); }, ms || 2600); }
   function fail(b) { return function (x) { if (b) b.disabled = false; toast('Could not save: ' + ((x && x.msg) || 'network error'), true); }; }
   function copyBtn(text) {
     return btn('btn-g btn-sm', 'Copy', function (b) {
@@ -520,9 +523,12 @@
       var tc = el('td', 'r num', a.trials || 0); if (!a.trials) tc.style.color = 'var(--tx-mute)'; else tc.title = a.trials + ' in their free trial, billed on day 8'; tr.appendChild(tc);
       var lv = el('td'); lv.appendChild(level(a, S));
       if (a.free_count != null) {
-        var fr = a.free_last && (Date.now() - new Date(a.free_last.at)) < 35 * 864e5;
-        var fp = pill(fr ? 'Free month ✓' : a.free_count + '/5 confirmed', fr ? 'ok' : a.free_count >= 5 ? 'acc' : 'off');
-        fp.title = fr ? 'Free days added ' + date(a.free_last.at) + (a.free_last.until ? ', renews ' + date(a.free_last.until) : '') : 'Confirmed Community or Elite members this month (cleared the hold, Tools not counted). 5 makes their own membership free.';
+        var FL = a.free_last, fago = FL ? (Date.now() - new Date(FL.at)) / 864e5 : 1e9;
+        var fr = FL && FL.status === 'ok' && fago < 35, fh = FL && FL.status === 'grace' && fago < 20 && FL.until && new Date(FL.until) > Date.now();
+        var fp = pill(fr ? 'Free month ✓' : fh ? 'Renewal held' : a.free_count + '/5 paying', fr ? 'ok' : fh || a.free_count >= 5 ? 'acc' : 'off');
+        fp.title = fr ? 'Free days added ' + date(FL.at) + (FL.until ? ', renews ' + date(FL.until) : '') + (FL.deduct ? ', ' + money(FL.deduct) + ' off their commission' : '')
+          : fh ? 'Renewal held ' + FL.days + ' days (to ' + date(FL.until) + ') for members in trial about to pay'
+          : 'Community or Elite members who paid in the last 35 days (Tools not counted). 5 = their own renewal is free, its price comes off their commission.';
         fp.style.marginLeft = '6px'; lv.appendChild(fp);
       }
       tr.appendChild(lv);
@@ -566,6 +572,7 @@
      ['Ready', money(a.ready)], ['Held / requested', money(a.pending - a.ready)], ['Paid to', a.payout_to || '—']].forEach(function (k) {
       var d = el('div'); d.appendChild(el('span', 'mono', k[0])); d.appendChild(el('b', null, k[1])); kv.appendChild(d);
     });
+    freeBox(a);
     var app = $('dApp'); app.replaceWith(a.application && a.application.socials ? qa(a.application) : el('div', 'qa')); app = document.querySelector('.panel .qa'); app.id = 'dApp';
     $('dRefs').innerHTML = '<tr><td colspan="4" class="empty">Loading…</td></tr>'; $('dComs').innerHTML = '';
     $('drawer').hidden = false; document.body.style.overflow = 'hidden';
@@ -588,14 +595,41 @@
       var c = $('dComs'); c.innerHTML = '';
       if (!d.commissions.length) c.innerHTML = '<tr><td colspan="7" class="empty">No commission yet.</td></tr>';
       d.commissions.forEach(function (m) {
-        var tr = el('tr'); tr.appendChild(el('td', null, date(m.at))); tr.appendChild(el('td', null, m.kind === 'bonus' ? 'Bonus' : m.email));
-        tr.appendChild(el('td', null, (m.product || '').replace(/^Tradevault\s+/i, ''))); tr.appendChild(el('td', 'r num', m.kind === 'bonus' ? '—' : money(m.amount)));
-        tr.appendChild(el('td', 'r num', m.kind === 'bonus' ? '—' : (m.pct || '') + '%')); tr.appendChild(el('td', 'r num', money(m.commission)));
+        var own = m.kind === 'bonus' ? 'Bonus' : m.kind === 'free_month' ? 'Free month' : '';
+        var tr = el('tr'); tr.appendChild(el('td', null, date(m.at))); tr.appendChild(el('td', null, own || m.email));
+        tr.appendChild(el('td', null, (m.product || '').replace(/^Tradevault\s+/i, ''))); tr.appendChild(el('td', 'r num', own ? '—' : money(m.amount)));
+        tr.appendChild(el('td', 'r num', own ? '—' : (m.pct || '') + '%')); tr.appendChild(el('td', 'r num', money(m.commission)));
         var st = el('td'); st.appendChild(pill({ held: 'Held', ready: 'Ready', requested: 'Requested', paid: 'Paid', void: 'Refunded' }[m.status] || m.status, { held: 'warn', ready: 'ok', requested: 'acc', paid: 'acc', void: 'off' }[m.status])); tr.appendChild(st);
         c.appendChild(tr);
       });
     }).catch(fail());
   }
+  // Give free month: first click asks the server what it would do (dry run), second click does it.
+  var freeArm = null;
+  function freeBox(a) {
+    freeArm = null;
+    var F = a.free_last, b = $('dFreeGo');
+    b.textContent = 'Give free month'; b.disabled = false; b.className = 'btn-g btn-sm';
+    $('dFreeP').textContent = a.free_count + '/5 paying this month' + (F ? ' · last: ' + (F.status === 'ok' ? 'free month ' + date(F.at) + (F.deduct ? ' (' + money(F.deduct) + ' off commission)' : '') : 'renewal held ' + F.days + ' days on ' + date(F.at)) : '') +
+      '. With 5+ it happens automatically 3 days before their renewal. This gives it now: their renewal moves one billing period and the price comes off their commission.';
+  }
+  $('dFreeGo').addEventListener('click', function () {
+    var a = drawerAff, b = this;
+    if (!a) return;
+    b.disabled = true;
+    api('POST', 'free_month', { id: a.id, dry: freeArm !== a.id }).then(function (d) {
+      if (freeArm !== a.id) {
+        freeArm = a.id;
+        $('dFreeP').textContent = (d.tier ? d.tier.charAt(0).toUpperCase() + d.tier.slice(1) : 'Their') + ' membership renews ' + date(d.renews) + '. This adds ' + d.days + ' free days on Whop (so that renewal isn\u2019t charged) and takes ' + money(d.deduct) + ' off their commission. ' + d.paying + '/5 paying.';
+        b.textContent = 'Confirm: give free month'; b.className = 'btn btn-sm ok-btn'; b.disabled = false;
+        return;
+      }
+      toast(a.name + ': free month given. Renews ' + date(d.renews_after) + ', ' + money(d.deduct) + ' off commission', false, 9000);
+      freeArm = null; b.textContent = 'Given ✓'; b.className = 'btn-g btn-sm';
+      $('dFreeP').textContent = 'Free month given just now: ' + d.days + ' free days on Whop, next renewal ' + date(d.renews_after) + ', ' + money(d.deduct) + ' off their commission.';
+      load();
+    }).catch(function (x) { b.disabled = false; freeArm = null; b.textContent = 'Give free month'; b.className = 'btn-g btn-sm'; toast('Free month: ' + ((x && x.msg) || 'network error'), true, 12000); });
+  });
   function closeDrawer() { $('drawer').hidden = true; document.body.style.overflow = ''; }
   $('dClose').addEventListener('click', closeDrawer);
   $('drawer').addEventListener('click', function (e) { if (e.target === this) closeDrawer(); });

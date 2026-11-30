@@ -38,11 +38,11 @@ def log(*a):
     print(*a, file=sys.stderr)
 
 
-def whop(method, path, body=None):
+def whop(method, path, body=None, headers=None):
     c = http.client.HTTPSConnection("api.whop.com", timeout=10)
-    c.request(method, path, json.dumps(body) if body is not None else None,
-              {"Authorization": "Bearer " + WHOP_API_KEY, "Accept": "application/json",
-               "Content-Type": "application/json"})
+    h = {"Authorization": "Bearer " + WHOP_API_KEY, "Accept": "application/json", "Content-Type": "application/json"}
+    h.update(headers or {})
+    c.request(method, path, json.dumps(body) if body is not None else None, h)
     r = c.getresponse()
     raw = r.read()
     if r.status >= 300:

@@ -160,7 +160,7 @@
   "crons": [
     {
       "path": "/api/tv-aff?action=free_months",
-      "schedule": "0 12 * * *"
+      "schedule": "0 */4 * * *"
     },
     {
       "path": "/api/tv-nudge",

@@ -99,6 +99,26 @@ def _num(v):
         return None
 
 
+def renews_at(m):
+    """When this Whop membership next renews (None if it doesn't)."""
+    renews = _ts(m.get("current_period_end") or m.get("renewal_period_end"))
+    period = m.get("billing_period_days")
+    if not renews and period:
+        # Whop sometimes leaves current_period_end empty: the next renewal is a whole number of
+        # periods after the period (or membership) started.
+        if m.get("most_recent_action") == "renewing_on" and _ts(m.get("most_recent_action_at")):
+            renews = _ts(m.get("most_recent_action_at"))
+        else:
+            start = _ts(m.get("current_period_start")) or _ts(m.get("created_at"))
+            if start:
+                now = datetime.datetime.now(datetime.timezone.utc)
+                step = datetime.timedelta(days=int(period))
+                renews = start + step
+                while renews <= now:
+                    renews += step
+    return renews
+
+
 def tier_plans(cur):
     """{tier: {plan, product, price, period}} for the plans new buyers get, from Whop."""
     out = {}
@@ -159,21 +179,9 @@ def quote(cur, email):
     paying = _num(m.get("renewal_price"))
     if paying is None:
         paying = _num(m.get("initial_price"))
-    renews = _ts(m.get("current_period_end"))
+    renews = renews_at(m)
     period = m.get("billing_period_days")
     now = datetime.datetime.now(datetime.timezone.utc)
-    if not renews and period:
-        # Whop sometimes leaves current_period_end empty: the next renewal is a whole number of
-        # periods after the period (or membership) started.
-        if m.get("most_recent_action") == "renewing_on" and _ts(m.get("most_recent_action_at")):
-            renews = _ts(m.get("most_recent_action_at"))
-        else:
-            start = _ts(m.get("current_period_start")) or _ts(m.get("created_at"))
-            if start:
-                step = datetime.timedelta(days=int(period))
-                renews = start + step
-                while renews <= now:
-                    renews += step
     if paying is None or not renews or renews <= now or not period or not 27 <= int(period) <= 31:
         raise UpgradeError("Your plan can't be upgraded online. Email support@thetradevault.co and we'll sort it for you.")
     days = max(1, math.ceil((renews - now).total_seconds() / 86400))
