@@ -555,16 +555,16 @@ td.who span{display:block;font-size:12.5px;color:var(--tx-mute);margin-top:2px}
     if (F) {
       var fn = Math.min(F.count, F.needed), L = F.last, ago = L ? (Date.now() - new Date(L.at)) / 864e5 : 1e9;
       var gave = L && L.status === 'ok' && ago < F.window_days, held = L && L.status === 'grace' && ago < 20 && L.until && new Date(L.until) > Date.now();
-      var got = F.count >= F.needed, left = F.needed - F.count, off = L && L.deduct ? money(L.deduct) : 'The membership price';
+      var got = F.count >= F.needed, left = F.needed - F.count;
       $('barFree').classList.toggle('done', !!gave || got);
       $('freeT').textContent = gave ? 'Your membership is free this month' : held ? 'Your renewal is on hold' : got ? 'Your next month is free' : 'Free membership';
       $('freeN').textContent = fn + ' / ' + F.needed + ' paying';
       $('freeF').style.width = (100 * fn / F.needed) + '%';
       $('freeP').textContent = gave
-        ? 'Your renewal wasn’t charged to your card' + (L.until ? '. Next renewal: ' + date(L.until) : '') + '. ' + off + ' comes off your commission instead (see Commission below). Keep ' + F.needed + ' paying every month and it stays that way.'
-        : held ? 'You have ' + F.count + ' paying and members in their free trial who pay soon, so we moved your renewal to ' + date(L.until) + ' to let their payments land first. Reach ' + F.needed + ' by then and your card isn’t charged: the membership comes off your commission.'
-        : got ? 'You have ' + F.count + ' paying Community or Elite members this month. Your next renewal won’t be charged to your card: the membership price comes off your commission instead.'
-        : left + ' more paying Community or Elite member' + (left === 1 ? '' : 's') + ' this month and your own membership is paid from your commission, not your card. Members in their free trial count once they pay on day 8' + (F.trials ? ' (you have ' + F.trials + ' in trial now)' : '') + '. If they pay within ' + F.grace_days + ' days after your renewal, we hold your renewal for them. Tools members don’t count.';
+        ? 'Your renewal wasn’t charged to your card' + (L.until ? '. Next renewal: ' + date(L.until) : '') + '. It\u2019s on us, nothing comes off your commission. Keep ' + F.needed + ' paying every month and it stays that way.'
+        : held ? 'You have ' + F.count + ' paying and members in their free trial who pay soon, so we moved your renewal to ' + date(L.until) + ' to let their payments land first. Reach ' + F.needed + ' by then and that month is free.'
+        : got ? 'You have ' + F.count + ' paying Community or Elite members this month. Your next renewal is free: we add the free days just before it.'
+        : left + ' more paying Community or Elite member' + (left === 1 ? '' : 's') + ' this month and your own membership is free. Members in their free trial count once they pay on day 8' + (F.trials ? ' (you have ' + F.trials + ' in trial now)' : '') + '. If they pay within ' + F.grace_days + ' days after your renewal, we hold your renewal for them. Tools members don’t count.';
     }
     var top = P.personals >= P.tier_count;
     $('barTier').classList.toggle('done', top);
@@ -596,7 +596,6 @@ td.who span{display:block;font-size:12.5px;color:var(--tx-mute);margin-top:2px}
       : !P.qualified ? 'Payouts unlock at ' + P.unlock_count + ' paying members.'
       : !P.can_payout ? 'Your first payout opens on ' + opens + '.'
       : s.ready > 0 ? money(s.ready) + ' is ready. Check your details, then request it.'
-      : s.ready < 0 ? 'Your free month (' + money(-s.ready) + ') comes out of your commission as it clears, then payouts carry on as normal. Commission becomes ready ' + d.hold_days + ' days after each payment.'
       : 'Commission becomes ready to pay out ' + d.hold_days + ' days after each payment.';
 
     countdown(P.qualified && !P.can_payout && !pend ? P.payout_from : null);

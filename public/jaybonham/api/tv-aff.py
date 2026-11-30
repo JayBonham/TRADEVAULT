@@ -11,9 +11,9 @@
   click      POST   code                      count a visit from an affiliate link
   payout     POST   (Bearer affiliate token)  request payout of everything ready
   free_months GET   (Vercel cron, 4-hourly)   free month: 5+ paying members this month and the affiliate's own renewal
-                                              isn't billed (free days on Whop), its price comes off their commission;
+                                              isn't billed (free days on Whop); nothing comes off their commission;
                                               short but trials about to pay: renewal held up to 5 days. ?dry=1 = report only
-  free_month POST   (Bearer admin token)      {id, dry?}  give that affiliate the free month now (same deduction)
+  free_month POST   (Bearer admin token)      {id, dry?}  give that affiliate the free month now
   profile    POST   (Bearer affiliate token)  {payout_method, payout} save where to be paid
   admin      GET    (Bearer admin token)      affiliates, payouts, settings
              PATCH  (Bearer admin token)      {id, status?, custom_pct?}   status: active|paused|rejected
@@ -483,7 +483,7 @@ class handler(BaseHTTPRequestHandler):
             self._json(500, {"error": str(e)[:300]})
 
     def _admin_free_month(self):
-        """Admin "Give free month": {id, dry?}. dry says what it would do (membership, renewal, days, deduction)."""
+        """Admin "Give free month": {id, dry?}. dry says what it would do (membership, renewal, days)."""
         if not self._admin():
             return
         b = self._body()

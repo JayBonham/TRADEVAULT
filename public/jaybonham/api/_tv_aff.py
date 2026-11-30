@@ -52,8 +52,11 @@ FREE_TABLE = """CREATE TABLE IF NOT EXISTS tv_aff_free_months (
     renews_before TIMESTAMPTZ, renews_after TIMESTAMPTZ, confirmed INTEGER, status TEXT NOT NULL,
     error TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
     ALTER TABLE tv_aff_free_months ADD COLUMN IF NOT EXISTS deduct NUMERIC(10,2);
-    ALTER TABLE tv_aff_free_months ADD COLUMN IF NOT EXISTS by_admin BOOLEAN NOT NULL DEFAULT FALSE"""
-# status: ok = free month given (its price comes off commission as a 'free_month' row), grace = renewal
+    ALTER TABLE tv_aff_free_months ADD COLUMN IF NOT EXISTS by_admin BOOLEAN NOT NULL DEFAULT FALSE;
+    UPDATE tv_aff_free_months SET deduct = NULL WHERE deduct IS NOT NULL;
+    DELETE FROM tv_aff_commissions WHERE kind = 'free_month' AND status = 'pending' AND payout_id IS NULL"""
+# The free month is free: nothing comes off commission (the UPDATE/DELETE undo the 30 Nov version that deducted it).
+# status: ok = free month given, grace = renewal
 # held a few days for trials about to pay, error = Whop refused (retried on the next run)
 TOKEN_TTL = 60 * 60 * 24 * 30
 CODE_RE = re.compile(r"^[a-z0-9_]{3,20}$")
@@ -241,8 +244,7 @@ def new_code() -> str:
 
 # Commission that has cleared the hold (bonuses never wait).
 def ready_sql(hold_days=None):
-    # bonuses skip the hold; so does a free month's deduction, so it comes off the very next payout
-    return f"(kind IN ('bonus', 'free_month') OR paid_at < NOW() - INTERVAL '{int(hold_days or HOLD_DAYS)} days')"
+    return f"(kind = 'bonus' OR paid_at < NOW() - INTERVAL '{int(hold_days or HOLD_DAYS)} days')"
 
 
 def settings(cur):

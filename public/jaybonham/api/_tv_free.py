@@ -5,8 +5,7 @@ How it works (run by the tv-aff free_months cron every 4 hours, and by "Give fre
     (_tv_aff.paying_emails). No 30-day wait: a member counts the moment they pay.
   - Within 3 days of the affiliate's own renewal, with 5+ paying: their billing period is added as free days
     on Whop (POST /memberships/{id}/extend), so the renewal moves a full period and isn't charged. The
-    membership's price is then taken off their commission: a negative 'free_month' row that skips the hold,
-    so it comes off the very next payout (or the payouts after, if that one is smaller).
+    month is free: nothing comes off their commission (Jay, 30 Nov 2026).
   - Short of 5 within 24 hours of renewal, but members still in their free trial pay within 5 days of it
     (enough to reach 5): the renewal is held up to 5 days (free days, nothing deducted) so their payments
     land first. One hold per renewal. At the new date: 5 paying = free month (the held days count towards
@@ -122,7 +121,7 @@ def check(cur, aff_id, force=False, dry=False, ctx=None):
 
     if n >= A.FREE_COUNT or force:
         days = max(1, period - held)
-        out.update(result="free", days=days, deduct=price, held=held)
+        out.update(result="free", days=days, price=price, held=held)
         if dry:
             return out
         try:
@@ -133,13 +132,7 @@ def check(cur, aff_id, force=False, dry=False, ctx=None):
             return _error(cur, out, aid, mid, tier, days, end, n, e)
         cur.execute("""INSERT INTO tv_aff_free_months (affiliate_id, membership_id, tier, days, renews_before, renews_after,
                                                        confirmed, status, deduct, by_admin)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, 'ok', %s, %s)""", (aid, mid, tier, days, end, after, n, price, bool(force)))
-        if price > 0:
-            cur.execute("""INSERT INTO tv_aff_commissions (affiliate_id, whop_id, email, product, amount_usd, commission_usd, paid_at, kind)
-                           VALUES (%s, %s, %s, %s, 0, %s, NOW(), 'free_month') ON CONFLICT (whop_id) DO NOTHING""",
-                        (aid, "free-%s-%s" % (mid, end.date()), email,
-                         "Your %s membership, %s to %s" % (NAMES.get(tier, tier), end.strftime("%-d %b"), after.strftime("%-d %b")),
-                         -price))
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, 'ok', NULL, %s)""", (aid, mid, tier, days, end, after, n, bool(force)))
         cur.connection.commit()
         A.ghl_tag(email, name, ["tv-affiliate-free-month"], again=True)
         A.log("TV_AFF_FREE_MONTH", aid, mid, days, n, price, "admin" if force else "")

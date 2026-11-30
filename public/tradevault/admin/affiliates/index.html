@@ -526,9 +526,9 @@
         var FL = a.free_last, fago = FL ? (Date.now() - new Date(FL.at)) / 864e5 : 1e9;
         var fr = FL && FL.status === 'ok' && fago < 35, fh = FL && FL.status === 'grace' && fago < 20 && FL.until && new Date(FL.until) > Date.now();
         var fp = pill(fr ? 'Free month ✓' : fh ? 'Renewal held' : a.free_count + '/5 paying', fr ? 'ok' : fh || a.free_count >= 5 ? 'acc' : 'off');
-        fp.title = fr ? 'Free days added ' + date(FL.at) + (FL.until ? ', renews ' + date(FL.until) : '') + (FL.deduct ? ', ' + money(FL.deduct) + ' off their commission' : '')
+        fp.title = fr ? 'Free days added ' + date(FL.at) + (FL.until ? ', renews ' + date(FL.until) : '')
           : fh ? 'Renewal held ' + FL.days + ' days (to ' + date(FL.until) + ') for members in trial about to pay'
-          : 'Community or Elite members who paid in the last 35 days (Tools not counted). 5 = their own renewal is free, its price comes off their commission.';
+          : 'Community or Elite members who paid in the last 35 days (Tools not counted). 5 = their own renewal is free.';
         fp.style.marginLeft = '6px'; lv.appendChild(fp);
       }
       tr.appendChild(lv);
@@ -610,8 +610,8 @@
     freeArm = null;
     var F = a.free_last, b = $('dFreeGo');
     b.textContent = 'Give free month'; b.disabled = false; b.className = 'btn-g btn-sm';
-    $('dFreeP').textContent = a.free_count + '/5 paying this month' + (F ? ' · last: ' + (F.status === 'ok' ? 'free month ' + date(F.at) + (F.deduct ? ' (' + money(F.deduct) + ' off commission)' : '') : 'renewal held ' + F.days + ' days on ' + date(F.at)) : '') +
-      '. With 5+ it happens automatically 3 days before their renewal. This gives it now: their renewal moves one billing period and the price comes off their commission.';
+    $('dFreeP').textContent = a.free_count + '/5 paying this month' + (F ? ' · last: ' + (F.status === 'ok' ? 'free month ' + date(F.at) : 'renewal held ' + F.days + ' days on ' + date(F.at)) : '') +
+      '. With 5+ it happens automatically 3 days before their renewal. This gives it now: their renewal moves one billing period, free (nothing off their commission).';
   }
   $('dFreeGo').addEventListener('click', function () {
     var a = drawerAff, b = this;
@@ -620,13 +620,13 @@
     api('POST', 'free_month', { id: a.id, dry: freeArm !== a.id }).then(function (d) {
       if (freeArm !== a.id) {
         freeArm = a.id;
-        $('dFreeP').textContent = (d.tier ? d.tier.charAt(0).toUpperCase() + d.tier.slice(1) : 'Their') + ' membership renews ' + date(d.renews) + '. This adds ' + d.days + ' free days on Whop (so that renewal isn\u2019t charged) and takes ' + money(d.deduct) + ' off their commission. ' + d.paying + '/5 paying.';
+        $('dFreeP').textContent = (d.tier ? d.tier.charAt(0).toUpperCase() + d.tier.slice(1) : 'Their') + ' membership renews ' + date(d.renews) + '. This adds ' + d.days + ' free days on Whop (so that renewal isn\u2019t charged). Nothing comes off their commission. ' + d.paying + '/5 paying.';
         b.textContent = 'Confirm: give free month'; b.className = 'btn btn-sm ok-btn'; b.disabled = false;
         return;
       }
-      toast(a.name + ': free month given. Renews ' + date(d.renews_after) + ', ' + money(d.deduct) + ' off commission', false, 9000);
+      toast(a.name + ': free month given. Renews ' + date(d.renews_after) + , false, 9000);
       freeArm = null; b.textContent = 'Given ✓'; b.className = 'btn-g btn-sm';
-      $('dFreeP').textContent = 'Free month given just now: ' + d.days + ' free days on Whop, next renewal ' + date(d.renews_after) + ', ' + money(d.deduct) + ' off their commission.';
+      $('dFreeP').textContent = 'Free month given just now: ' + d.days + ' free days on Whop, next renewal ' + date(d.renews_after) + '.';
       load();
     }).catch(function (x) { b.disabled = false; freeArm = null; b.textContent = 'Give free month'; b.className = 'btn-g btn-sm'; toast('Free month: ' + ((x && x.msg) || 'network error'), true, 12000); });
   });
