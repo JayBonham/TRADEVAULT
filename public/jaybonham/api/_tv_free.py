@@ -70,7 +70,7 @@ def check(cur, aff_id, force=False, dry=False, ctx=None):
     across calls to cache Whop's plan list."""
     ctx = ctx if ctx is not None else {}
     now = _now()
-    cur.execute(A.FREE_TABLE)
+    A.free_table(cur)
     cur.execute("SELECT id, name, email, status FROM tv_affiliates WHERE id = %s", (aff_id,))
     row = cur.fetchone()
     if not row:
@@ -166,7 +166,6 @@ def check(cur, aff_id, force=False, dry=False, ctx=None):
 
 def _error(cur, out, aid, mid, tier, days, end, n, e):
     cur.connection.rollback()
-    cur.execute(A.FREE_TABLE)
     cur.execute("""INSERT INTO tv_aff_free_months (affiliate_id, membership_id, tier, days, renews_before, confirmed, status, error)
                    VALUES (%s, %s, %s, %s, %s, %s, 'error', %s)""", (aid, mid, tier, days, end, n, str(e)[:400]))
     cur.connection.commit()

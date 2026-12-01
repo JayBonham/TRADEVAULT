@@ -470,6 +470,7 @@ class handler(BaseHTTPRequestHandler):
             for aid in ids:
                 try:
                     r = F.check(cur, aid, dry=dry, ctx=ctx)
+                    c.commit()  # never hold a transaction open across the next affiliate's Whop calls
                 except Exception as e:
                     c.rollback()
                     r = {"id": aid, "result": "error", "why": str(e)[:200]}

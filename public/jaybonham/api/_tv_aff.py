@@ -52,10 +52,8 @@ FREE_TABLE = """CREATE TABLE IF NOT EXISTS tv_aff_free_months (
     renews_before TIMESTAMPTZ, renews_after TIMESTAMPTZ, confirmed INTEGER, status TEXT NOT NULL,
     error TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
     ALTER TABLE tv_aff_free_months ADD COLUMN IF NOT EXISTS deduct NUMERIC(10,2);
-    ALTER TABLE tv_aff_free_months ADD COLUMN IF NOT EXISTS by_admin BOOLEAN NOT NULL DEFAULT FALSE;
-    UPDATE tv_aff_free_months SET deduct = NULL WHERE deduct IS NOT NULL;
-    DELETE FROM tv_aff_commissions WHERE kind = 'free_month' AND status = 'pending' AND payout_id IS NULL"""
-# The free month is free: nothing comes off commission (the UPDATE/DELETE undo the 30 Nov version that deducted it).
+    ALTER TABLE tv_aff_free_months ADD COLUMN IF NOT EXISTS by_admin BOOLEAN NOT NULL DEFAULT FALSE"""
+# The free month is free: nothing comes off commission (free_table's UPDATE/DELETE undo the 30 Nov version that deducted it).
 # status: ok = free month given, grace = renewal
 # held a few days for trials about to pay, error = Whop refused (retried on the next run)
 TOKEN_TTL = 60 * 60 * 24 * 30
@@ -848,8 +846,37 @@ def confirmed_members(cur, aff_id):
     return len(paying_emails(cur, aff_id))
 
 
+_free_ready = False
+
+
+def free_table(cur):
+    """Set up tv_aff_free_months once per instance. ALTER TABLE locks the whole table even when the column is
+    already there, so it only runs if a column is missing: run on every call (once per affiliate on the admin
+    list, and inside the cron's open transaction) it queued every page that reads the table behind the
+    cron's Whop calls, and the admin page and portals hung (1 Dec 2026)."""
+    global _free_ready
+    if _free_ready:
+        return
+    try:  # end any session of ours left stuck mid-transaction (a killed request), so it can't hold locks
+        cur.execute("""SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+                        WHERE usename = current_user AND pid <> pg_backend_pid() AND state LIKE 'idle in transaction%'
+                          AND state_change < NOW() - INTERVAL '10 minutes'""")
+        cur.connection.commit()
+    except Exception as e:
+        cur.connection.rollback()
+        log("TV_AFF_STUCK_SESSIONS:", e)
+    cur.execute("""SELECT 1 FROM information_schema.columns
+                    WHERE table_name = 'tv_aff_free_months' AND column_name = 'by_admin'""")
+    if not cur.fetchone():
+        cur.execute(FREE_TABLE)
+    cur.execute("UPDATE tv_aff_free_months SET deduct = NULL WHERE deduct IS NOT NULL")
+    cur.execute("DELETE FROM tv_aff_commissions WHERE kind = 'free_month' AND status = 'pending' AND payout_id IS NULL")
+    cur.connection.commit()
+    _free_ready = True
+
+
 def last_free_month(cur, aff_id):
-    cur.execute(FREE_TABLE)
+    free_table(cur)
     cur.execute("""SELECT created_at, renews_after, days, status, deduct, renews_before FROM tv_aff_free_months
                     WHERE affiliate_id = %s AND status IN ('ok', 'grace') ORDER BY created_at DESC LIMIT 1""", (aff_id,))
     r = cur.fetchone()
