@@ -624,7 +624,7 @@
         b.textContent = 'Confirm: give free month'; b.className = 'btn btn-sm ok-btn'; b.disabled = false;
         return;
       }
-      toast(a.name + ': free month given. Renews ' + date(d.renews_after) + , false, 9000);
+      toast(a.name + ': free month given. Renews ' + date(d.renews_after), false, 9000);
       freeArm = null; b.textContent = 'Given ✓'; b.className = 'btn-g btn-sm';
       $('dFreeP').textContent = 'Free month given just now: ' + d.days + ' free days on Whop, next renewal ' + date(d.renews_after) + '.';
       load();
