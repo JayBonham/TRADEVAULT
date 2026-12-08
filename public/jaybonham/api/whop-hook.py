@@ -12,6 +12,9 @@ sys_path = os.path.dirname(__file__)
 WHOP_SECRET  = os.environ.get("WHOP_WEBHOOK_SECRET", "")
 GHL_API_KEY  = os.environ.get("GHL_API_KEY", "")
 GHL_LOCATION = os.environ.get("GHL_LOCATION_ID") or os.environ.get("GHL_LOCATION") or "gjD9eQ5iWb8X6zNbltKP"  # set in Vercel to move GHL sub-accounts
+# Jay's products (Sniper Academy etc., anything not "Tradevault") tag in Jay's own sub-account when these are set.
+JB_GHL_API_KEY = os.environ.get("JB_GHL_API_KEY") or GHL_API_KEY
+JB_GHL_LOCATION = os.environ.get("JB_GHL_LOCATION") or GHL_LOCATION
 SLACK_WEBHOOK_PAYMENTS = os.environ.get("SLACK_WEBHOOK_PAYMENTS", "")
 WHOP_API_KEY = os.environ.get("WHOP_API_KEY", "")
 WHOP_COMPANY = "biz_R8QEgfRFt2KfLV"
@@ -706,7 +709,7 @@ class handler(BaseHTTPRequestHandler):
             except Exception as e:
                 print("TV_SRC_TAGS_ERR:", e, file=sys.stderr)
 
-        ghl_result = self._ghl_upsert(email, first, last, phone, tags)
+        ghl_result = self._ghl_upsert(email, first, last, phone, tags, jay="tradevault-purchased" not in tags)
         if converted and ghl_result.get("contact"):
             self._trial_converted(ghl_result["contact"], email)
         try:
@@ -715,7 +718,7 @@ class handler(BaseHTTPRequestHandler):
             if _jb_academy.is_course_product(title):
                 # Their Sniper Academy sign-in link, for the onboarding email's "Watch the course" button.
                 import _tv_aff
-                _tv_aff.ghl_tag(email, "", [], fields={"sniper_academy_link": _jb_academy.link(email, _jb_academy.WELCOME_TTL)})
+                _tv_aff.ghl_tag(email, "", [], fields={"sniper_academy_link": _jb_academy.link(email, _jb_academy.WELCOME_TTL)}, jay=True)
         except Exception as e:
             print("JB_ACADEMY_LINK_ERR:", e, file=sys.stderr)
         if "tradevault-purchased" in tags and ghl_result.get("contact"):
@@ -879,21 +882,22 @@ class handler(BaseHTTPRequestHandler):
         except Exception as e:
             print("SLACK_PAYMENT_ERR:", e, file=sys.stderr)
 
-    def _ghl_upsert(self, email, first, last, phone, tags):
-        """Upsert the contact, then ADD tags (never removes existing ones like pdf-optin)."""
-        if not GHL_API_KEY:
+    def _ghl_upsert(self, email, first, last, phone, tags, jay=False):
+        """Upsert the contact, then ADD tags (never removes existing ones like pdf-optin). jay: Jay's sub-account."""
+        key, loc = (JB_GHL_API_KEY, JB_GHL_LOCATION) if jay else (GHL_API_KEY, GHL_LOCATION)
+        if not key:
             print("GHL_UPSERT: no GHL_API_KEY set", file=sys.stderr)
             return {"error": "no api key"}
 
         headers = {
             "Content-Type": "application/json",
-            "Authorization": "Bearer " + GHL_API_KEY,
+            "Authorization": "Bearer " + key,
             "Version": "2021-07-28",
         }
         host = "services.leadconnectorhq.com"
 
         try:
-            payload = {"locationId": GHL_LOCATION, "email": email, "source": "Whop purchase"}
+            payload = {"locationId": loc, "email": email, "source": "Whop purchase"}
             if first:
                 payload["firstName"] = first
             if last:

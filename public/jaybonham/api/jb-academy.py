@@ -221,10 +221,10 @@ def _profile_in_ghl(email, force=False):
         return False
     _profile_checked[email] = time.time()
     try:
-        cid = A._ghl_contact(email)
+        cid = A._ghl_contact(email, jay=True)
         if not cid:
             return False
-        st, d = A._ghl("GET", "/contacts/" + cid)
+        st, d = A._ghl("GET", "/contacts/" + cid, jay=True)
         ct = d.get("contact") or {}
         if PROFILE_TAG in [t.lower() for t in ct.get("tags") or []]:
             return True
@@ -478,7 +478,7 @@ class handler(BaseHTTPRequestHandler):
             return self._json(500, {"error": "Sign-in is unavailable right now. Please try again in a minute."})
         if ok:  # same answer either way, so the form never reveals who's a member
             A.ghl_tag(email, "", ["sniper-academy-login"], again=True,
-                      fields={"sniper_academy_link": J.link(email)})
+                      fields={"sniper_academy_link": J.link(email)}, jay=True)
             log("JB_ACADEMY_LINK_SENT", email)
         else:
             log("JB_ACADEMY_NOT_MEMBER", email)
@@ -687,20 +687,20 @@ class handler(BaseHTTPRequestHandler):
             if v:
                 answers[q] = v
         try:
-            cid = A._ghl_contact(email)
+            cid = A._ghl_contact(email, jay=True)
             if not cid:  # a member with no GHL contact yet: make one, then fill it
-                A.ghl_tag(email, member(email)[1], [])
-                cid = A._ghl_contact(email)
+                A.ghl_tag(email, member(email)[1], [], jay=True)
+                cid = A._ghl_contact(email, jay=True)
             ids = {(n or "").strip().lower(): i for i, n in _jb_admin._field_names().items()}
             fields = [{"id": ids[q.lower()], "field_value": v} for q, v in answers.items() if q.lower() in ids]
             missing = [q for q in answers if q.lower() not in ids]
             if missing:
                 log("JB_ACADEMY_PROFILE_FIELDS_MISSING", missing)
             if cid and fields:
-                st, d = A._ghl("PUT", "/contacts/" + cid, {"customFields": fields})
+                st, d = A._ghl("PUT", "/contacts/" + cid, {"customFields": fields}, jay=True)
                 if st >= 300:
                     raise RuntimeError("GHL %s %s" % (st, str(d)[:200]))
-                A._ghl("POST", "/contacts/%s/tags" % cid, {"tags": [PROFILE_TAG]})
+                A._ghl("POST", "/contacts/%s/tags" % cid, {"tags": [PROFILE_TAG]}, jay=True)
         except Exception as e:
             log("JB_ACADEMY_PROFILE_GHL_ERR:", e)
             return self._json(502, {"error": "We couldn't save that just now. Please try again."})
@@ -852,11 +852,11 @@ class handler(BaseHTTPRequestHandler):
                 out["last_seen"] = s[2].isoformat() if s and s[2] else None
                 if self._q("debug") == "1":  # admin-only: what GHL returns for its forms
                     from urllib.parse import quote as _q
-                    st, fl = A._ghl("GET", "/forms/?locationId=%s&limit=50" % A.GHL_LOCATION)
+                    st, fl = A._ghl("GET", "/forms/?locationId=%s&limit=50" % A.JB_GHL_LOCATION, jay=True)
                     out["debug_forms"] = {"status": st, "forms": [{"id": f.get("id"), "name": f.get("name")} for f in fl.get("forms") or []] or str(fl)[:300]}
                     tp = [f for f in fl.get("forms") or [] if "trader profile" in (f.get("name") or "").lower()]
                     if tp:
-                        st2, sb = A._ghl("GET", "/forms/submissions?locationId=%s&formId=%s&limit=3" % (A.GHL_LOCATION, tp[0]["id"]))
+                        st2, sb = A._ghl("GET", "/forms/submissions?locationId=%s&formId=%s&limit=3" % (A.JB_GHL_LOCATION, tp[0]["id"]), jay=True)
                         out["debug_subs"] = {"status": st2, "total": (sb.get("meta") or {}).get("total"),
                                              "sample": [{k: (v if k != "others" else {kk: str(vv)[:60] for kk, vv in (v or {}).items()}) for k, v in x.items()}
                                                         for x in (sb.get("submissions") or [])[:1]] or str(sb)[:300]}

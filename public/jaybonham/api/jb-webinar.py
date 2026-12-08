@@ -19,7 +19,10 @@ from http.server import BaseHTTPRequestHandler
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 GHL_API_KEY = os.environ.get("GHL_API_KEY", "")
 GHL_LOCATION = os.environ.get("GHL_LOCATION_ID") or os.environ.get("GHL_LOCATION") or "gjD9eQ5iWb8X6zNbltKP"  # set in Vercel to move GHL sub-accounts
-GHL_WEBINAR_WEBHOOK = os.environ.get("GHL_WEBINAR_WEBHOOK", "")
+GHL_WEBINAR_WEBHOOK = os.environ.get("GHL_WEBINAR_WEBHOOK", "")  # Jay's workshop flow only
+# Jay's workshop signups go to his own GHL sub-account when JB_GHL_* are set; Trade Vault webinar signups stay.
+JB_GHL_API_KEY = os.environ.get("JB_GHL_API_KEY") or GHL_API_KEY
+JB_GHL_LOCATION = os.environ.get("JB_GHL_LOCATION") or GHL_LOCATION
 # thetradevault.co/webinar posts here cross-origin.
 ORIGINS = {"https://thetradevault.co", "https://www.thetradevault.co", "https://start.thetradevault.co"}
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
@@ -80,7 +83,7 @@ class handler(BaseHTTPRequestHandler):
 
         tags = [prefix + "registered", session_tag] + (["tv-webinar-aff-" + aff] if aff else [])
         ghl = self._ghl(first, last, email, phone, tags,
-                        "Trade Vault webinar registration" if tv else "Workshop registration")
+                        "Trade Vault webinar registration" if tv else "Workshop registration", jay=not tv)
         if tv:
             utm["program"] = "tradevault"  # marks the backup row
         saved = self._save(name, email, phone, session, utm, ref, aff)
@@ -137,16 +140,17 @@ class handler(BaseHTTPRequestHandler):
             return False
 
     # ── GHL contact + tags ───────────────────────────────────
-    def _ghl(self, first, last, email, phone, tags, source):
-        if not GHL_API_KEY:
+    def _ghl(self, first, last, email, phone, tags, source, jay=False):
+        key, loc = (JB_GHL_API_KEY, JB_GHL_LOCATION) if jay else (GHL_API_KEY, GHL_LOCATION)
+        if not key:
             return False
         headers = {
             "Content-Type": "application/json",
-            "Authorization": "Bearer " + GHL_API_KEY,
+            "Authorization": "Bearer " + key,
             "Version": "2021-07-28",
         }
         try:
-            body = {"locationId": GHL_LOCATION, "firstName": first, "email": email,
+            body = {"locationId": loc, "firstName": first, "email": email,
                     "phone": phone, "source": source}
             if last:
                 body["lastName"] = last

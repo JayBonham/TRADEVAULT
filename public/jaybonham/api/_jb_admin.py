@@ -247,7 +247,7 @@ def _brevo(email):
 def _field_names():
     if time.time() - _fields["at"] > 600:
         try:
-            status, d = A._ghl("GET", "/locations/%s/customFields?model=contact" % A.GHL_LOCATION)
+            status, d = A._ghl("GET", "/locations/%s/customFields?model=contact" % A.JB_GHL_LOCATION, jay=True)
             if status < 300:
                 _fields["map"] = {f.get("id"): f.get("name") for f in d.get("customFields") or []}
                 _fields["at"] = time.time()
@@ -264,10 +264,10 @@ SKIP_FIELDS = ("link", "tv_sale", "tv sale", "commission")
 
 def _ghl(email):
     try:
-        cid = A._ghl_contact(email)
+        cid = A._ghl_contact(email, jay=True)
         if not cid:
             return {}
-        status, d = A._ghl("GET", "/contacts/" + cid)
+        status, d = A._ghl("GET", "/contacts/" + cid, jay=True)
         c = d.get("contact") or {}
         names = _field_names()
         fields = []
@@ -279,7 +279,7 @@ def _ghl(email):
             if v in (None, "") or not n or any(s in n.lower() for s in SKIP_FIELDS):
                 continue
             fields.append({"name": n, "value": str(v)[:500]})
-        return {"id": cid, "url": "https://app.gohighlevel.com/v2/location/%s/contacts/detail/%s" % (A.GHL_LOCATION, cid),
+        return {"id": cid, "url": "https://app.gohighlevel.com/v2/location/%s/contacts/detail/%s" % (A.JB_GHL_LOCATION, cid),
                 "name": " ".join(filter(None, [c.get("firstName"), c.get("lastName")])) or c.get("contactName") or "",
                 "phone": c.get("phone") or "", "country": c.get("country") or "", "timezone": c.get("timezone") or "",
                 "added": c.get("dateAdded"), "source": c.get("source") or "", "tags": c.get("tags") or [], "fields": fields}
@@ -299,7 +299,7 @@ META_KEYS = {"formid", "location_id", "locationid", "contactid", "contact_id", "
 def _form_list():
     if time.time() - _forms["at"] > 600:
         try:
-            status, d = A._ghl("GET", "/forms/?locationId=%s&limit=50" % A.GHL_LOCATION)
+            status, d = A._ghl("GET", "/forms/?locationId=%s&limit=50" % A.JB_GHL_LOCATION, jay=True)
             if status < 300:
                 _forms["list"] = [f for f in d.get("forms") or [] if any(w in (f.get("name") or "").lower() for w in FORM_WORDS)]
                 _forms["at"] = time.time()
@@ -340,7 +340,7 @@ def forms(email):
     out = []
     for f in _form_list():
         try:
-            status, d = A._ghl("GET", "/forms/submissions?locationId=%s&formId=%s&q=%s&limit=10" % (A.GHL_LOCATION, f["id"], quote(email)))
+            status, d = A._ghl("GET", "/forms/submissions?locationId=%s&formId=%s&q=%s&limit=10" % (A.JB_GHL_LOCATION, f["id"], quote(email)), jay=True)
             if status >= 300:
                 log("JB_ADMIN_SUBS", status, str(d)[:200])
                 continue

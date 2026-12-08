@@ -395,12 +395,12 @@ def record_payment(whop_id, email, amount_usd, product, tier, paid_at=None, memb
         return False
 
 
-def _ghl(method, path, body=None):
-    """One GHL call: (status, parsed JSON)."""
+def _ghl(method, path, body=None, jay=False):
+    """One GHL call: (status, parsed JSON). jay: Jay's sub-account."""
     import http.client
     c = http.client.HTTPSConnection("services.leadconnectorhq.com", timeout=6)
     c.request(method, path, json.dumps(body) if body is not None else None,
-              {"Authorization": "Bearer " + GHL_API_KEY, "Version": "2021-07-28",
+              {"Authorization": "Bearer " + ghl_creds(jay)[0], "Version": "2021-07-28",
                "Content-Type": "application/json", "Accept": "application/json"})
     r = c.getresponse()
     data = json.loads(r.read() or b"{}")
@@ -408,10 +408,10 @@ def _ghl(method, path, body=None):
     return r.status, data
 
 
-def _ghl_contact(email):
+def _ghl_contact(email, jay=False):
     """The GHL contact id for an email, or None. Raises if GHL can't answer."""
     from urllib.parse import quote
-    status, data = _ghl("GET", f"/contacts/search/duplicate?locationId={GHL_LOCATION}&email={quote(email)}")
+    status, data = _ghl("GET", f"/contacts/search/duplicate?locationId={ghl_creds(jay)[1]}&email={quote(email)}", jay=jay)
     if status >= 300:
         raise RuntimeError("GHL search %s" % status)
     return (data.get("contact") or {}).get("id")
@@ -792,22 +792,32 @@ def payout_label(method, details):
 
 GHL_API_KEY = os.environ.get("GHL_API_KEY", "")
 GHL_LOCATION = os.environ.get("GHL_LOCATION_ID") or os.environ.get("GHL_LOCATION") or "gjD9eQ5iWb8X6zNbltKP"  # set in Vercel to move GHL sub-accounts
+# Jay's side (Sniper Academy, workshop, academy buyers) can live in its own GHL sub-account: JB_GHL_API_KEY +
+# JB_GHL_LOCATION in Vercel. Unset, it shares the Trade Vault one above.
+JB_GHL_API_KEY = os.environ.get("JB_GHL_API_KEY") or GHL_API_KEY
+JB_GHL_LOCATION = os.environ.get("JB_GHL_LOCATION") or GHL_LOCATION
 
 
-def ghl_tag(email, name, tags, again=False, fields=None):
+def ghl_creds(jay=False):
+    """(api key, location id) for Jay's GHL sub-account or the Trade Vault one."""
+    return (JB_GHL_API_KEY, JB_GHL_LOCATION) if jay else (GHL_API_KEY, GHL_LOCATION)
+
+
+def ghl_tag(email, name, tags, again=False, fields=None, jay=False):
     """Best-effort: upsert the contact and add tags so GHL automations can send emails.
     again=True removes the tags first, so a "tag added" trigger fires every time (each sale, each payout).
     fields: {custom field key: value} written on the contact before the tag, for the email to use.
     tags=[] just writes the fields."""
-    if not (GHL_API_KEY and email):
+    key, loc = ghl_creds(jay)
+    if not (key and email):
         return
     import http.client
-    headers = {"Authorization": "Bearer " + GHL_API_KEY, "Version": "2021-07-28",
+    headers = {"Authorization": "Bearer " + key, "Version": "2021-07-28",
                "Content-Type": "application/json", "Accept": "application/json"}
     try:
         first, _, last = (name or "").strip().partition(" ")
         c = http.client.HTTPSConnection("services.leadconnectorhq.com", timeout=6)
-        body = {"locationId": GHL_LOCATION, "email": email}
+        body = {"locationId": loc, "email": email}
         if first:  # never blank a name GHL already has
             body.update(firstName=first, lastName=last)
         if fields:  # by key: the fields exist in GHL (Settings > Custom Fields, "TV Sale …")
