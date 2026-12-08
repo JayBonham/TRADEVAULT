@@ -158,6 +158,35 @@ def set_removed(contact_id):
         return False
 
 
+def rekey(pairs):
+    """Move rows to a contact's new GHL id: [(old_id, new_id), ...]. Used when contacts come over to a new GHL
+    sub-account with new ids (matched by email on the members board). If the new id already has a row (e.g. a
+    setup done after the move), its answers win and the old row only fills the gaps. Best-effort."""
+    if not (DATABASE_URL and pairs):
+        return 0
+    cols = ("email", "tier", "product", "purchased_at", "setup_at", "educator", "scanner", "tradingview", "telegram",
+            "ended_at", "removed_at", "tv_previous")
+    moved = 0
+    try:
+        conn, cur = _conn()
+        for old, new in pairs:
+            if not old or not new or old == new:
+                continue
+            cur.execute("SELECT 1 FROM tv_members WHERE contact_id = %s", (new,))
+            if cur.fetchone():
+                cur.execute("UPDATE tv_members n SET " + ", ".join("%s = COALESCE(n.%s, o.%s)" % (c, c, c) for c in cols) +
+                            " FROM tv_members o WHERE n.contact_id = %s AND o.contact_id = %s", (new, old))
+                cur.execute("DELETE FROM tv_members WHERE contact_id = %s", (old,))
+            else:
+                cur.execute("UPDATE tv_members SET contact_id = %s WHERE contact_id = %s", (new, old))
+            moved += cur.rowcount > 0
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print("TV_DB_REKEY_ERR:", e, file=sys.stderr)
+    return moved
+
+
 def all_members():
     """{contact_id: {...}} for every row; {} if the DB is unavailable."""
     if not DATABASE_URL:

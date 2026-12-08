@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler
 
 WHOP_SECRET  = os.environ.get("WHOP_WEBHOOK_SECRET", "")
 GHL_API_KEY  = os.environ.get("GHL_API_KEY", "")
-GHL_LOCATION = "gjD9eQ5iWb8X6zNbltKP"
+GHL_LOCATION = os.environ.get("GHL_LOCATION_ID") or os.environ.get("GHL_LOCATION") or "gjD9eQ5iWb8X6zNbltKP"  # set in Vercel to move GHL sub-accounts
 
 PLAN_TAGS = {
     "sniper-basic-ed":    ["purchased", "purchased-standard"],

@@ -23,7 +23,7 @@ import _tv_db
 from _tv_groups import groups_for
 
 GHL_API_KEY = os.environ.get("GHL_API_KEY", "")
-GHL_LOCATION = "gjD9eQ5iWb8X6zNbltKP"
+GHL_LOCATION = os.environ.get("GHL_LOCATION_ID") or os.environ.get("GHL_LOCATION") or "gjD9eQ5iWb8X6zNbltKP"  # set in Vercel to move GHL sub-accounts
 GHL_HOST = "services.leadconnectorhq.com"
 
 ORIGINS = {"https://thetradevault.co", "https://www.thetradevault.co", "https://start.thetradevault.co"}

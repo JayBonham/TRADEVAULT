@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 GHL_API_KEY = os.environ.get("GHL_API_KEY", "")
-GHL_LOCATION = "gjD9eQ5iWb8X6zNbltKP"
+GHL_LOCATION = os.environ.get("GHL_LOCATION_ID") or os.environ.get("GHL_LOCATION") or "gjD9eQ5iWb8X6zNbltKP"  # set in Vercel to move GHL sub-accounts
 GHL_WEBINAR_WEBHOOK = os.environ.get("GHL_WEBINAR_WEBHOOK", "")
 # thetradevault.co/webinar posts here cross-origin.
 ORIGINS = {"https://thetradevault.co", "https://www.thetradevault.co", "https://start.thetradevault.co"}

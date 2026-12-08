@@ -12,6 +12,7 @@ POST {action: "tradingview", c, tv, shown}
         revoked: their Whop membership ended (ended=true, set by whop-hook) and they've been taken
         out of the scanners; removes the tag and records it, so they leave "Remove access".
 """
+import datetime
 import http.client
 import json
 import os
@@ -25,7 +26,7 @@ import _tv_db
 from _tv_groups import groups_for
 
 GHL_API_KEY = os.environ.get("GHL_API_KEY", "")
-GHL_LOCATION = "gjD9eQ5iWb8X6zNbltKP"
+GHL_LOCATION = os.environ.get("GHL_LOCATION_ID") or os.environ.get("GHL_LOCATION") or "gjD9eQ5iWb8X6zNbltKP"  # set in Vercel to move GHL sub-accounts
 GHL_HOST = "services.leadconnectorhq.com"
 
 MEMBER_TAG = "tradevault-purchased"
@@ -264,9 +265,16 @@ class handler(BaseHTTPRequestHandler):
                 return self._json(502, {"ok": False, "error": err or "GHL search failed"})
             ids = _field_ids()
             db = _tv_db.all_members()
-            # GHL's search index lags a few minutes behind new tags: fetch recorded buyers it hasn't caught up on.
             seen = {c.get("id") for c in contacts}
-            for cid in [k for k in db if k not in seen][:40]:
+            # Contacts moved to a new GHL sub-account get new ids: re-key our rows to them by email.
+            by_email = {(c.get("email") or "").lower(): c.get("id") for c in contacts if c.get("email")}
+            pairs = [(k, by_email[r["email"].lower()]) for k, r in db.items()
+                     if k not in seen and r.get("email") and by_email.get(r["email"].lower())]
+            if pairs and _tv_db.rekey(pairs):
+                db = _tv_db.all_members()
+            # GHL's search index lags a few minutes behind new tags: fetch recent buyers it hasn't caught up on.
+            recent = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=2)).isoformat()
+            for cid in [k for k, r in db.items() if k not in seen and (r.get("purchased_at") or "") > recent][:40]:
                 status, data, _ = _ghl("GET", "/contacts/" + cid)
                 c = data.get("contact") if status < 300 else None
                 if c and MEMBER_TAG in [t.lower() for t in c.get("tags") or []]:
