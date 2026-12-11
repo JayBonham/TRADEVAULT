@@ -38,7 +38,7 @@ import time
 
 WHOP_API_KEY = os.environ.get("WHOP_API_KEY", "")
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
-GHL_API_KEY = os.environ.get("GHL_API_KEY", "")
+GHL_API_KEY = (os.environ.get("JB_GHL_API_KEY") or os.environ.get("GHL_API_KEY", ""))
 ASSIGNED_TAG = "tv-access-granted"
 MAX_IMAGE = 3 * 1024 * 1024
 SCHEMA = """

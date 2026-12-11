@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from _auth import verify_token  # noqa: E402
 import _tv_db  # noqa: E402
 
-GHL_API_KEY = os.environ.get("GHL_API_KEY", "")
+GHL_API_KEY = (os.environ.get("JB_GHL_API_KEY") or os.environ.get("GHL_API_KEY", ""))
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
 FROM_EMAIL = os.environ.get("ADMIN_FROM_EMAIL", "info@jaybonham.com")
 FROM_NAME = "Jay Bonham"

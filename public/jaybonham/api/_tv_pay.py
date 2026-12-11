@@ -11,8 +11,8 @@ import os
 import base64
 
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
-GHL_API_KEY = os.environ.get("GHL_API_KEY", "")
-GHL_LOCATION = os.environ.get("GHL_LOCATION_ID") or os.environ.get("GHL_LOCATION") or "gjD9eQ5iWb8X6zNbltKP"  # set in Vercel to move GHL sub-accounts
+GHL_API_KEY = (os.environ.get("JB_GHL_API_KEY") or os.environ.get("GHL_API_KEY", ""))
+GHL_LOCATION = os.environ.get("JB_GHL_LOCATION") or os.environ.get("GHL_LOCATION_ID") or os.environ.get("GHL_LOCATION") or "gjD9eQ5iWb8X6zNbltKP"  # set in Vercel to move GHL sub-accounts
 FROM_EMAIL = "jay@jaybonham.com"  # Brevo fallback: the one verified sender there (an unverified one gets refused)
 FROM_NAME = "Alex's Payday Bot"
 TO = os.environ.get("TV_PAYDAY_TO") or base64.b64decode("Ym9uaGFtLmpheUBnbWFpbC5jb20=").decode()
