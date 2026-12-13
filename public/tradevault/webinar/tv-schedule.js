@@ -4,9 +4,9 @@
    counts as "current" until liveWindowMin after it starts.
    ================================================================= */
 var WEBINAR = {
-  firstDate: '2026-11-19',          // first session (YYYY-MM-DD)
-  weekday: 4,                       // 0=Sun … 4=Thu
-  hour: 20, minute: 0,              // 8:00 PM …
+  firstDate: '2026-12-15',          // first session (YYYY-MM-DD)
+  weekday: 2,                       // 0=Sun … 2=Tue
+  hour: 14, minute: 0,              // 2:00 PM ET (7:00 PM UK)
   tz: 'America/New_York', tzLabel: 'ET',
   zoom: 'https://us06web.zoom.us/j/82468528057?pwd=PnVamNOtXbXuQUGooIsnWyKr8pexAD.1',
   zoomId: '824 6852 8057', zoomPass: '316277',
@@ -14,11 +14,9 @@ var WEBINAR = {
   liveWindowMin: 75,
   title: 'Trade with 3 Rules: Free Live Training with Jay Bonham',
   // one-off changes: skip a weekly date, add an extra date (same time), or swap the Zoom for a date
-  skip: ['2026-11-19'],
-  extra: ['2026-11-20'],
-  zoomFor: {
-    '2026-11-20': { zoom: 'https://us06web.zoom.us/j/82993169055?pwd=hibFHQi5vAjCaDFQDG7IwnsgkaPfmQ.1', zoomId: '829 9316 9055', zoomPass: '317777' }
-  }
+  skip: [],
+  extra: [],
+  zoomFor: {}
 };
 
 window.JBW = (function () {

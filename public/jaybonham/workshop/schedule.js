@@ -6,7 +6,7 @@
 var WEBINAR = {
   firstDate: '2026-11-05',          // first session (YYYY-MM-DD)
   weekday: 4,                       // 0=Sun … 4=Thu
-  hour: 20, minute: 0,              // 8:00 PM …
+  hour: 19, minute: 0,              // 7:00 PM ET
   tz: 'America/New_York', tzLabel: 'ET',
   zoom: 'https://us06web.zoom.us/j/82619623348?pwd=A6sRvLbNG5ItwoyP6BWKf5Oxf99aKX.1',  // recurring weekly meeting
   zoomId: '826 1962 3348', zoomPass: '560991',
