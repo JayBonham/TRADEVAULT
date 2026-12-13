@@ -8,8 +8,8 @@ var WEBINAR = {
   weekday: 4,                       // 0=Sun … 4=Thu
   hour: 19, minute: 0,              // 7:00 PM ET
   tz: 'America/New_York', tzLabel: 'ET',
-  zoom: 'https://us06web.zoom.us/j/82619623348?pwd=GYevOuNR6dXsI4zHLh97NbSOWaHbg9.1',  // recurring weekly meeting
-  zoomId: '826 1962 3348', zoomPass: '896689',
+  zoom: 'https://us06web.zoom.us/j/84815975682?pwd=bu3W69MTfuWuILeJILLdwswUUkfDXV.1',  // Dec 17 meeting (Jay, 7PM ET)
+  zoomId: '848 1597 5682', zoomPass: '664542',
   durationMin: 60,
   liveWindowMin: 75,
   title: 'Live Workshop: The Secrets of a Hedge Fund Trader — Jay Bonham'
