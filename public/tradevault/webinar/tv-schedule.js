@@ -8,8 +8,8 @@ var WEBINAR = {
   weekday: 2,                       // 0=Sun … 2=Tue
   hour: 14, minute: 0,              // 2:00 PM ET (7:00 PM UK)
   tz: 'America/New_York', tzLabel: 'ET',
-  zoom: 'https://us06web.zoom.us/j/82468528057?pwd=PnVamNOtXbXuQUGooIsnWyKr8pexAD.1',
-  zoomId: '824 6852 8057', zoomPass: '316277',
+  zoom: 'https://us06web.zoom.us/j/83016010465?pwd=9l0chVUgsggvdn4V4ubowAlUrNLHJ5.1',
+  zoomId: '830 1601 0465', zoomPass: '577782',
   durationMin: 60,
   liveWindowMin: 75,
   title: 'Trade with 3 Rules: Free Live Training with Jay Bonham',

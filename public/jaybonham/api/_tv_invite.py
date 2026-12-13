@@ -28,8 +28,8 @@ ET = ZoneInfo("America/New_York")
 # keep in step with public/tradevault/webinar/tv-schedule.js
 TITLE = "Trade with 3 Rules: Free Live Training with Jay Bonham"
 HOUR, MINUTE, DURATION_MIN, LIVE_WINDOW_MIN, WEEKDAY = 14, 0, 60, 75, 1  # Tuesday 2:00 PM ET (Mon=0)
-ZOOM = "https://us06web.zoom.us/j/82468528057?pwd=PnVamNOtXbXuQUGooIsnWyKr8pexAD.1"
-ZOOM_ID, ZOOM_PASS = "824 6852 8057", "316277"
+ZOOM = "https://us06web.zoom.us/j/83016010465?pwd=9l0chVUgsggvdn4V4ubowAlUrNLHJ5.1"
+ZOOM_ID, ZOOM_PASS = "830 1601 0465", "577782"
 # a session that was moved: people tagged for the old date get the invite for the new one
 MOVED = {"2026-11-19": "2026-11-20"}
 # a one-off Zoom meeting for a single night: day -> (link, meeting id, passcode)
