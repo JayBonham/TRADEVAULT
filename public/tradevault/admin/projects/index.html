@@ -265,7 +265,7 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
         <div class="ph"><h3>Schedule</h3><button class="btn ghosty sm" id="schB" type="button">Edit schedule</button></div>
         <form class="panel" id="schF" hidden>
           <label class="l">Each payment ($)<input class="f" type="number" step="0.01" min="0" id="sAmt" required></label>
-          <label class="l">Every (days)<input class="f" type="number" min="1" max="62" id="sEvery" required></label>
+          <label class="l">Days of the month<input class="f" id="sDays" placeholder="1, 15" inputmode="text" pattern="\s*\d{1,2}(\s*,\s*\d{1,2})*\s*" title="Days from 1 to 28, separated by commas" required></label>
           <label class="l">Next due<input class="f" type="date" id="sNext" required></label>
           <label class="l">Caught up on<input class="f" type="date" id="sCaught" required></label>
           <p class="hint">At 8:30am Jay’s time (Pacific) on each payday, he gets one funny “time to pay Alex” email. Nothing before or after. <button type="button" class="lnk" id="pdPrev">Preview it</button> · <button type="button" class="lnk" id="pdTest">Send a test</button></p>
@@ -504,8 +504,19 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
 
   // ---------- pay ----------
   var tick = null;
+  // paid on set days of the month (1st and 15th)
+  function payDays() { return (D.settings.days || [1, 15]).slice().sort(function (a, b) { return a - b; }); }
+  function nextPayday(d) {
+    var l = payDays().filter(function (x) { return x > d.getDate(); });
+    return l.length ? new Date(d.getFullYear(), d.getMonth(), l[0]) : new Date(d.getFullYear(), d.getMonth() + 1, payDays()[0]);
+  }
+  function prevPayday(d) {
+    var a = payDays(), l = a.filter(function (x) { return x < d.getDate(); });
+    return l.length ? new Date(d.getFullYear(), d.getMonth(), l[l.length - 1]) : new Date(d.getFullYear(), d.getMonth() - 1, a[a.length - 1]);
+  }
+  function nth(n) { return n + (n > 10 && n < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'); }
   function schedule() {
-    var S = D.settings, amt = +S.amount, every = +S.every_days;
+    var S = D.settings, amt = +S.amount;
     var paidAfter = D.payments.filter(function (p) { return p.paid_on > S.caught_up_on; }).slice().sort(function (a, b) { return a.paid_on.localeCompare(b.paid_on); });
     var t0 = today(), dues = [], d = dLocal(S.next_due), owed = 0, next = null, upc = 0;
     // walk the payments in order so each due knows when it got paid
@@ -524,10 +535,10 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
       else { status = next ? 'up' : 'next'; upc++; }
       if (status !== 'paid' && !next) next = { date: iso(d), need: need, status: status };
       dues.push({ date: iso(d), amt: amt, need: need, status: status, paidOn: status === 'paid' ? paidOn : null });
-      d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + every);
+      d = nextPayday(d);
     }
     var ahead = carry + q.slice(qi).reduce(function (s, x) { return s + x.v; }, 0);
-    return { dues: dues, owed: owed, next: next, ahead: ahead, amt: amt, every: every };
+    return { dues: dues, owed: owed, next: next, ahead: ahead, amt: amt };
   }
   function renderPay() {
     var S = D.settings, sc = schedule(), n = sc.next, now = new Date();
@@ -539,7 +550,7 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
     var target = firstLate ? dLocal(firstLate.date) : dLocal(n.date);
     target = new Date(target.getFullYear(), target.getMonth(), target.getDate(), 23, 59, 59);
     var lateDays = firstLate ? Math.max(1, Math.floor((now - target) / DAY) + 1) : 0;
-    var periodStart = new Date(dLocal(n.date) - sc.every * DAY);
+    var periodStart = prevPayday(dLocal(n.date));
     var frac = firstLate ? 1 : Math.min(1, Math.max(0, (now - periodStart) / (target - periodStart)));
     var R = 92, C = 2 * Math.PI * R, ringCol = state === 'late' ? '#FF5A6A' : state === 'soon' ? 'var(--warn)' : 'var(--acc)';
     var hl = firstLate
@@ -553,7 +564,7 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
       '<p class="mono" style="margin-top:12px">' + (firstLate ? 'Time late' : 'Time left to pay') + '</p></div>' +
       '<div class="ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="' + R + '" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="12"/><circle cx="100" cy="100" r="' + R + '" fill="none" stroke="' + ringCol + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="' + (C * (1 - frac)) + '" style="filter:drop-shadow(0 0 10px ' + ringCol + ')"/></svg>' +
       '<div class="ri"><b>' + (firstLate ? money(sc.owed) : money(n.need)) + '</b><span>' + (firstLate ? 'owed now' : Math.round(frac * 100) + '% of the way to payday') + '</span></div></div>' +
-      '<div class="acts"><p>' + money(sc.amt) + ' every ' + (sc.every === 14 ? '2 weeks' : sc.every + ' days') + (sc.ahead > 0.009 ? ' · ' + money(sc.ahead) + ' paid ahead' : '') + '</p>' +
+      '<div class="acts"><p>' + money(sc.amt * payDays().length) + ' a month · ' + money(sc.amt) + ' on the ' + payDays().map(nth).join(' and ') + (sc.ahead > 0.009 ? ' · ' + money(sc.ahead) + ' paid ahead' : '') + '</p>' +
       '<button class="btn" type="button" id="markPaid">' + CHECKW + 'Jay paid ' + money(firstLate ? sc.amt : n.need) + '</button></div>';
     $('markPaid').addEventListener('click', function () { openPay({ amount: firstLate ? sc.amt : n.need }); });
     if (autoPaid) { autoPaid = false; openPay({ amount: firstLate ? sc.owed : n.need }); }
@@ -649,12 +660,12 @@ label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx
   });
   $('schB').addEventListener('click', function () {
     var S = D.settings; $('schF').hidden = !$('schF').hidden;
-    $('sAmt').value = S.amount; $('sEvery').value = S.every_days; $('sNext').value = S.next_due; $('sCaught').value = S.caught_up_on;
+    $('sAmt').value = S.amount; $('sDays').value = payDays().join(', '); $('sNext').value = S.next_due; $('sCaught').value = S.caught_up_on;
   });
   $('schX').addEventListener('click', function () { $('schF').hidden = true; });
   $('schF').addEventListener('submit', function (e) {
     e.preventDefault();
-    save('settings', { amount: +$('sAmt').value, every_days: +$('sEvery').value, next_due: $('sNext').value, caught_up_on: $('sCaught').value }, 'Schedule saved').then(function () { $('schF').hidden = true; }).catch(function () {});
+    save('settings', { amount: +$('sAmt').value, days: $('sDays').value.split(',').map(Number), next_due: $('sNext').value, caught_up_on: $('sCaught').value }, 'Schedule saved').then(function () { $('schF').hidden = true; }).catch(function () {});
   });
 
   // ---------- payday email ----------

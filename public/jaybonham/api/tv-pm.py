@@ -8,7 +8,7 @@ Locked twice, like analytics: an admin token (Authorization: Bearer) and the ana
   task_delete   POST    {id}
   pay           POST    {id?, paid_on: YYYY-MM-DD, amount, credited, note}
   pay_delete    POST    {id}
-  settings      POST    {amount, every_days, next_due: YYYY-MM-DD, caught_up_on: YYYY-MM-DD}
+  settings      POST    {amount, days: [1, 15] (days of the month), next_due: YYYY-MM-DD, caught_up_on: YYYY-MM-DD}
   payday_preview POST   {date?: YYYY-MM-DD} -> {subject, html, to, sends}: the payday email as it would go
   payday_test   POST    {to}  sends that email (or the next payday's, if nothing is due today) to one address
   payday        GET     Vercel cron at 15:30 + 16:30 UTC: on a payday, emails Jay (_tv_pay.TO) once at 8:30am Jay's time
@@ -33,7 +33,8 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "")
 PASS_SALT = "1cd0c4abafd232acb8a6124e4e3ba085"
 PASS_HASH = "a784bb07a38b075cb9d8d316dcf961c49448e6d3c3bc4686703477a07d31f129"
 
-DEFAULTS = {"amount": 2500, "every_days": 14, "next_due": "2026-11-29", "caught_up_on": "2026-11-16"}
+# $5k a month: half on the 1st, half on the 15th
+DEFAULTS = {"amount": 2500, "days": [1, 15], "next_due": "2026-12-01", "caught_up_on": "2026-11-16"}
 # Binance USDT deposits from Jay, received net of a few dollars of fees. credited = what it counts as.
 SEED = [("2026-03-31", 5000, 5000), ("2026-05-28", 2500, 2500), ("2026-06-22", 2498.5, 2500),
         ("2026-08-05", 2498.01, 2500), ("2026-08-10", 2498.01, 2500),
@@ -116,6 +117,16 @@ def conn():
                 if not cur.fetchone():
                     cur.execute("INSERT INTO tv_pay_payments (paid_on, amount, credited, note) VALUES (%s, %s, %s, 'Backfilled · date approx.')", (d, amt, amt))
             cur.execute("INSERT INTO tv_pay_settings (k, v) VALUES ('ledger_v2', 'true') ON CONFLICT DO NOTHING")
+        # one-off: every 14 days -> the 1st and 15th. The first due date moves to the next 1st/15th (29 Nov -> 1 Dec),
+        # so each old due date maps to one new one and payments already logged still cover the same number of paydays.
+        cur.execute("SELECT v FROM tv_pay_settings WHERE k = 'schedule' FOR UPDATE")
+        st = cur.fetchone()[0]
+        if not st.get("days"):
+            nd = datetime.date.fromisoformat(st["next_due"])
+            if nd.day not in (1, 15):
+                nd = _tv_pay.next_payday(nd, [1, 15])
+            new = {"amount": 2500, "days": [1, 15], "next_due": nd.isoformat(), "caught_up_on": st["caught_up_on"]}
+            cur.execute("UPDATE tv_pay_settings SET v = %s WHERE k = 'schedule'", (json.dumps(new),))
         c.commit()
         _ready = True
     return c
@@ -149,6 +160,13 @@ def _la_now():
 
 def _today():
     return _la_now().date().isoformat()
+
+
+def _days(v):
+    out = sorted({int(x) for x in v}) if isinstance(v, list) else []
+    if not out or out[0] < 1 or out[-1] > 28:
+        raise ValueError("pay days must be between 1 and 28")
+    return out
 
 
 def _money(v):
@@ -262,7 +280,7 @@ class handler(BaseHTTPRequestHandler):
             elif a == "pay_delete":
                 cur.execute("DELETE FROM tv_pay_payments WHERE id=%s", (int(b.get("id") or 0),))
             elif a == "settings":
-                st = {"amount": _money(b.get("amount")), "every_days": max(1, min(62, int(b.get("every_days") or 14))),
+                st = {"amount": _money(b.get("amount")), "days": _days(b.get("days")),
                       "next_due": _date(b.get("next_due"), True), "caught_up_on": _date(b.get("caught_up_on"), True)}
                 cur.execute("""INSERT INTO tv_pay_settings (k, v) VALUES ('schedule', %s)
                                ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v""", (json.dumps(st),))

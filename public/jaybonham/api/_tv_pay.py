@@ -24,9 +24,22 @@ def _d(s):
     return datetime.date.fromisoformat(str(s)[:10])
 
 
+def pay_days(settings):
+    """Days of the month Alex is paid on, e.g. [1, 15]."""
+    return sorted({int(x) for x in settings.get("days") or [1, 15]})
+
+
+def next_payday(d, days):
+    """The first payday after d."""
+    for x in days:
+        if x > d.day:
+            return d.replace(day=x)
+    return (d.replace(day=28) + datetime.timedelta(days=4)).replace(day=days[0])
+
+
 def schedule(settings, payments, today):
     """Same walk as the Alex pay page: payments after caught_up_on pay off dues from next_due onward."""
-    amt, every = float(settings["amount"]), int(settings["every_days"])
+    amt, days = float(settings["amount"]), pay_days(settings)
     caught = str(settings["caught_up_on"])[:10]
     q = sorted(((str(p["paid_on"])[:10], float(p["credited"])) for p in payments if str(p["paid_on"])[:10] > caught))
     qi, carry, d, dues, upc = 0, 0.0, _d(settings["next_due"]), [], 0
@@ -51,7 +64,7 @@ def schedule(settings, payments, today):
             st = "up"
             upc += 1
         dues.append({"date": d, "need": round(need, 2), "status": st})
-        d += datetime.timedelta(days=every)
+        d = next_payday(d, days)
     return dues
 
 
@@ -80,7 +93,7 @@ def build(settings, payments, today):
     if not due:
         return None
     owed = sum(x["need"] for x in dues if x["status"] in ("late", "due"))
-    subject, head, intro, ps = PAYDAY[((today - FIRST).days // max(1, int(settings["every_days"]))) % len(PAYDAY)]
+    subject, head, intro, ps = PAYDAY[((today - FIRST).days // 14) % len(PAYDAY)]
     line = "Well, today's his payday: <b>%s</b>, %s." % (money(owed), today.strftime("%A %-d %B"))
     return {"subject": subject, "owed": owed, "html": _html(head, intro, line, ps, money(owed))}
 
@@ -101,7 +114,7 @@ def _html(head, intro, line, ps, amt):
 </td></tr>
 <tr><td style="padding:8px 32px 8px"><a href="%(link)s" style="display:block;text-align:center;background:%(a)s;color:#050A14;text-decoration:none;font:700 17px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:18px 20px;border-radius:999px">Mark %(amt)s as paid &rarr;</a></td></tr>
 <tr><td style="padding:16px 32px 28px"><p style="margin:0;font:italic 15px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#8C9AB0">P.S. %(ps)s</p></td></tr>
-<tr><td style="padding:16px 32px 24px;border-top:1px solid #1E2C45"><p style="margin:0;font:12px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#5D6B82">Sent by Alex's Payday Bot at 8:30am on payday. See you in two weeks.</p></td></tr>
+<tr><td style="padding:16px 32px 24px;border-top:1px solid #1E2C45"><p style="margin:0;font:12px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#5D6B82">Sent by Alex's Payday Bot at 8:30am on payday. See you next payday.</p></td></tr>
 </table></td></tr></table></body></html>""" % {
         "a": accent, "tag": tag, "head": html.escape(head), "intro": html.escape(intro), "line": line, "polite": POLITE,
         "link": LINK, "amt": amt, "ps": html.escape(ps), "p": p}
