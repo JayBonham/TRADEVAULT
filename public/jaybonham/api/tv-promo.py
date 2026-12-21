@@ -115,9 +115,48 @@ def conn():
         if cur.fetchone():
             cur.execute("INSERT INTO tv_promos (name, token, data, created_by, updated_by) VALUES (%s, %s, %s, 'Alex', 'Alex')",
                         (SEED[0], secrets.token_urlsafe(18), json.dumps(SEED[1])))
+        cur.execute("INSERT INTO tv_promo_flags (k) VALUES ('split_ny27') ON CONFLICT DO NOTHING RETURNING k")
+        if cur.fetchone():
+            _split_ny27(cur)
         c.commit()
         _ready = True
     return c
+
+
+# Jay, 21 Dec: the Gold Bootcamp and the Accelerator are different offers, so the first sheet becomes two.
+# Whatever's been typed into the shared sheet moves with it; nothing is lost.
+ACCEL_KEYS = ("goal", "ads_start", "doors_close", "paid_start", "paid_end", "paid_name", "paid_promise", "paid_what",
+              "paid_for", "paid_not_for", "paid_bonus", "paid_spots", "paid_where", "price_full", "price_regular",
+              "price_member", "price_skool", "price_plan", "price_codes", "refunds", "webinars", "paid_calls",
+              "closers", "calendar", "call_length", "after_webinar")
+BOTH_KEYS = ("site", "brand_from", "ads_budget", "ads_where", "ads_videos", "ads_angles", "ads_avoid", "approver", "notes")
+
+
+def _split_ny27(cur):
+    cur.execute("SELECT id, data FROM tv_promos WHERE name = %s ORDER BY id LIMIT 1", (SEED[0],))
+    r = cur.fetchone()
+    if not r:
+        return
+    pid, d = r[0], dict(r[1] or {})
+    acc = {k: d.pop(k) for k in ACCEL_KEYS if k in d}
+    acc.update({k: d[k] for k in BOTH_KEYS if k in d})
+    if d.get("owner") == SEED[1]["owner"]:
+        d["owner"], acc["owner"] = "Jay", "Ty and Jay"
+    else:
+        acc["owner"] = d.get("owner", "")
+    if d.get("kind") == "free_to_paid":
+        d["kind"] = "free"
+    acc["kind"] = "free_to_paid"
+    acc.setdefault("free_name", "Free live webinars")
+    acc.setdefault("free_start", "2026-12-28")
+    acc.setdefault("free_end", "2026-12-30")
+    if d.get("dates_other") == SEED[1]["dates_other"]:
+        d["dates_other"] = SEED[1]["dates_other"].split("\n")[0]
+        acc["dates_other"] = "Ty is away 5 to 8 Jan."
+    cur.execute("UPDATE tv_promos SET name = %s, data = %s, updated_at = NOW() WHERE id = %s",
+                ("Free Slingshot Gold Bootcamp (4 to 11 Jan)", json.dumps(d), pid))
+    cur.execute("INSERT INTO tv_promos (name, token, data, created_by, updated_by) VALUES (%s, %s, %s, 'Alex', 'Alex')",
+                ("30-Day Trading Accelerator (Ty + Jay), starts 11 Jan", secrets.token_urlsafe(18), json.dumps(acc)))
 
 
 def _filled(data):
