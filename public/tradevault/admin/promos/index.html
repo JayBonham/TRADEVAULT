@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Promos — The Trade Vault Admin</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="icon" href="/assets/tv-icon.png">
+<style>
+:root{
+  --g0:#050A14; --g1:#08111F; --g2:#0E1A2E; --g3:#13223A; --card:#0B1424;
+  --hair:rgba(255,255,255,.08); --hair-2:rgba(255,255,255,.14);
+  --tx:#EAF0FA; --tx-dim:#B3C0D4; --tx-mute:#7F8DA3;
+  --acc:#4B9EFF; --acc-rgb:75,158,255; --cy:#58E9FF;
+  --ok:#7BE0B0; --ok-rgb:123,224,176; --warn:#F5B85C; --warn-rgb:245,184,92; --bad:#FF8F8F; --bad-rgb:255,143,143;
+  --jay:#4B9EFF; --alex:#9085e9;
+  --ease:cubic-bezier(.22,1,.36,1);
+  --display:'Instrument Sans',system-ui,sans-serif; --body:'Inter',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--g0)}
+body{background:var(--g0);color:var(--tx);font-family:var(--body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100dvh}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(900px 600px at 10% 0%,rgba(28,72,170,.24),transparent 70%),radial-gradient(800px 600px at 95% 60%,rgba(75,158,255,.07),transparent 70%),var(--g0)}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+@keyframes pulse{50%{opacity:.35}}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.mono{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--tx-mute)}
+.W{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.num{font-variant-numeric:tabular-nums}
+
+/* nav (same as the other admin pages) */
+.nav{padding-top:12px;padding-bottom:12px;position:sticky;top:0;z-index:20}
+.nav-in{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 12px 10px 18px;border-radius:18px;background:rgba(8,17,31,.78);border:1px solid var(--hair-2);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.brand{display:flex;align-items:center;gap:10px;flex:none}
+.brand img:first-child{width:26px;height:26px}
+.brand img+img{height:13px;width:auto}
+.brand .sep{width:1px;height:18px;background:var(--hair-2);margin:0 4px}
+.nav-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.ghost{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--hair-2);font-size:13.5px;font-weight:500;cursor:pointer;transition:background .2s}
+.ghost:hover{background:rgba(255,255,255,.08)}
+.ghost.on{background:rgba(var(--acc-rgb),.14);border-color:rgba(var(--acc-rgb),.45);color:#fff}
+.badge:not([hidden]){position:absolute;top:-8px;right:-8px;display:flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:#FF4D5E;color:#fff;font-weight:700;font-size:11.5px;line-height:1;border:2px solid var(--g0);box-shadow:0 0 14px rgba(255,77,94,.6)}
+@media(max-width:760px){.nav{position:static}.nav-in{flex-direction:column;align-items:flex-start}.nav-r{justify-content:flex-start}.hide-s{display:none}}
+
+main{padding-bottom:max(56px,env(safe-area-inset-bottom,0px));max-width:1240px;margin:0 auto}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;padding:22px 2px 20px}
+h1{font-family:var(--display);font-size:clamp(30px,4vw,42px);letter-spacing:-.03em;line-height:1.05;margin-top:6px}
+.views{display:inline-flex;padding:4px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--hair-2)}
+.views button{display:inline-flex;align-items:center;gap:9px;padding:9px 16px;border:0;border-radius:10px;background:none;cursor:pointer;font-size:14px;font-weight:600;color:var(--tx-dim)}
+.views button.on{background:rgba(var(--acc-rgb),.16);color:#fff;box-shadow:inset 0 0 0 1px rgba(var(--acc-rgb),.45)}
+.views .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.views .dot.late{background:#FF5A6A;box-shadow:0 0 10px #FF5A6A;animation:pulse 1.4s infinite}
+.views .dot.soon{background:var(--warn)}
+
+.card{background:linear-gradient(180deg,rgba(19,34,58,.55),rgba(11,20,36,.82));border:1px solid var(--hair-2);border-radius:20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 18px;border-radius:12px;border:0;background:var(--acc);color:#04101F;font-weight:700;font-size:14px;cursor:pointer;transition:filter .2s,transform .2s}
+.btn:hover{filter:brightness(1.08)}.btn:active{transform:translateY(1px)}
+.btn.ghosty{background:rgba(255,255,255,.05);color:var(--tx);border:1px solid var(--hair-2);font-weight:600}
+.btn.sm{min-height:34px;padding:6px 12px;font-size:13px;border-radius:10px}
+input.f,select.f,textarea.f{width:100%;min-height:42px;padding:9px 12px;border-radius:11px;border:1px solid var(--hair-2);background:rgba(5,10,20,.65);outline:none;font-size:14px}
+input.f:focus,select.f:focus,textarea.f:focus{border-color:rgba(var(--acc-rgb),.7);box-shadow:0 0 0 3px rgba(var(--acc-rgb),.18)}
+textarea.f{min-height:80px;resize:vertical;line-height:1.5}
+label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx-mute);font-weight:500}
+.seg{display:inline-flex;padding:3px;border-radius:11px;background:rgba(5,10,20,.65);border:1px solid var(--hair-2);flex:none}
+.seg button{border:0;background:none;padding:6px 11px;border-radius:8px;font-size:13px;font-weight:600;color:var(--tx-mute);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.seg button.on{background:rgba(255,255,255,.1);color:#fff}
+
+/* lock + toast */
+.lock{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(5,10,20,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.lock form{width:min(400px,100%);padding:30px;border-radius:22px;background:var(--card);border:1px solid var(--hair-2);display:grid;gap:12px;text-align:center}
+.lock form.no{animation:shake .4s}
+.lock .ic{justify-self:center;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:rgba(var(--acc-rgb),.14);color:var(--acc)}
+.lock h2{font:700 22px var(--display)}.lock p{font-size:14px;color:var(--tx-mute)}
+.lock .err{min-height:18px;font-size:13px;color:#FF8F8F}
+.lock a{font-size:13px;color:var(--tx-mute)}
+.toast{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:14px;padding:12px 14px 12px 18px;border-radius:14px;background:#13223A;border:1px solid var(--hair-2);box-shadow:0 20px 60px rgba(0,0,0,.5);font-size:14px;animation:rise .3s var(--ease);max-width:calc(100% - 32px)}
+.toast button{border:0;background:rgba(255,255,255,.08);padding:6px 12px;border-radius:9px;font-weight:600;cursor:pointer}
+.loadm{padding:60px 0;text-align:center;color:var(--tx-mute)}
+
+/* promos */
+.head p.sub{margin-top:8px;color:var(--tx-dim);max-width:640px}
+.plist{display:flex;gap:10px;flex-wrap:wrap;margin:0 2px 18px}
+.pc{display:flex;flex-direction:column;gap:6px;min-width:220px;max-width:320px;flex:1 1 240px;padding:14px 16px;border-radius:16px;border:1px solid var(--hair-2);background:rgba(255,255,255,.03);cursor:pointer;text-align:left;transition:background .2s,border-color .2s}
+.pc:hover{background:rgba(255,255,255,.06)}
+.pc.on{border-color:rgba(var(--acc-rgb),.6);background:rgba(var(--acc-rgb),.1)}
+.pc b{font:700 15px var(--display);letter-spacing:-.01em;line-height:1.3}
+.pc small{font-size:12px;color:var(--tx-mute)}
+.pc.add{align-items:center;justify-content:center;flex-direction:row;color:var(--acc);font-weight:600;max-width:200px;min-width:160px;border-style:dashed}
+.st{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;font:600 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--hair-2);color:var(--tx-dim)}
+.st i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.st.draft{color:var(--warn);border-color:rgba(var(--warn-rgb),.4)}
+.st.ready{color:var(--acc);border-color:rgba(var(--acc-rgb),.45)}
+.st.live{color:var(--ok);border-color:rgba(var(--ok-rgb),.45)}
+.st.done{color:var(--tx-mute)}
+.top{padding:18px;display:grid;gap:14px;position:sticky;top:84px;z-index:10;background:linear-gradient(180deg,rgba(14,26,46,.96),rgba(11,20,36,.96))}
+.top .r1{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.top input#pName{flex:1 1 320px;min-width:0;font:700 20px var(--display);letter-spacing:-.02em;background:transparent;border-color:transparent;padding-left:6px}
+.top input#pName:hover{border-color:var(--hair-2)}
+.top .r2{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.bar{flex:1 1 200px;display:flex;align-items:center;gap:12px;min-width:200px}
+.bar .tr{flex:1;height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.bar .tr i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--acc),var(--cy));transition:width .4s var(--ease)}
+.bar span{font-size:13px;color:var(--tx-dim);white-space:nowrap}
+.saved{font-size:12.5px;color:var(--tx-mute);min-width:64px;text-align:right}
+.saved.bad{color:var(--bad)}
+.jump{display:flex;gap:6px;flex-wrap:wrap}
+.jump a{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:12.5px;font-weight:500;background:rgba(255,255,255,.04);border:1px solid var(--hair);color:var(--tx-dim)}
+.jump a:hover{background:rgba(255,255,255,.08);color:#fff}
+.jump a i{width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.jump a.full i{background:var(--ok)}
+.sec{margin-top:16px;padding:22px;scroll-margin-top:240px;animation:rise .4s var(--ease) both}
+.sec h2{font:700 20px var(--display);letter-spacing:-.02em;display:flex;align-items:center;gap:10px}
+.sec h2 .n{font:600 12px var(--mono);color:var(--tx-mute)}
+.sec>p{margin-top:4px;color:var(--tx-mute);font-size:13.5px;max-width:680px}
+.fl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px;margin-top:18px}
+.fl .wide{grid-column:1/-1}
+.fd{display:flex;flex-direction:column;gap:6px;min-width:0}
+.fd>span{display:flex;align-items:baseline;gap:8px;font-size:13.5px;font-weight:600;color:var(--tx)}
+.fd>span em{font-style:normal;font:600 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--warn)}
+.fd.has>span em{display:none}
+.fd small{font-size:12.5px;color:var(--tx-mute);line-height:1.45}
+.fd .f{font-size:14.5px}
+.fd:not(.has) .f{border-color:rgba(var(--warn-rgb),.28)}
+.fd textarea.f{min-height:96px}
+.who{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--tx-mute)}
+.who input{width:180px;min-height:36px}
+.danger{background:none;border:0;color:var(--tx-mute);font-size:13px;cursor:pointer;text-decoration:underline;padding:6px}
+.danger.sure{color:var(--bad);font-weight:700}
+.hello{padding:24px;margin-top:6px;display:grid;gap:8px}
+.hello h1{margin:0}
+@media(max-width:760px){.fl{grid-template-columns:minmax(0,1fr)}.top{position:static}.sec{scroll-margin-top:20px;padding:18px}}
+</style>
+</head>
+<body>
+
+<header class="nav W" id="nav">
+  <div class="nav-in">
+    <a href="/admin" class="brand" id="brand"><img src="/assets/tv-icon.png" alt="" width="26" height="26"><img src="/assets/tv-logo.png" alt="The Trade Vault" width="166" height="13"><span class="sep"></span><span class="mono" id="brandTag">Admin</span></a>
+    <div class="nav-r" id="navR">
+      <a class="ghost hide-s" href="/admin/analytics">Analytics</a>
+      <a class="ghost" href="/admin">Members</a>
+      <a class="ghost hide-s" href="/admin/affiliates">Affiliates</a>
+      <a class="ghost" href="/admin/support">Support</a>
+      <a class="ghost" href="/admin/projects">Projects</a>
+      <a class="ghost on" href="/admin/promos" aria-current="page">Promos</a>
+      <button class="ghost hide-s" id="out" type="button">Sign out</button>
+    </div>
+  </div>
+</header>
+
+<main class="W">
+  <div class="head" id="head">
+    <div>
+      <span class="mono" id="kicker">Promo rollout</span>
+      <h1>Promo sheets</h1>
+      <p class="sub" id="sub">One sheet per promo. Fill in what you know and leave the rest blank: Alex builds the pages, checkouts, emails and ads from it. Everything saves as you type.</p>
+    </div>
+  </div>
+
+  <div class="plist" id="plist" hidden></div>
+  <div id="loading" class="loadm">Loading…</div>
+  <div id="editor" hidden>
+    <div class="card top" id="top">
+      <div class="r1">
+        <input class="f" id="pName" aria-label="Promo name" maxlength="160">
+        <div class="seg" id="pStatus" role="radiogroup" aria-label="Status">
+          <button type="button" data-s="draft">Filling in</button>
+          <button type="button" data-s="ready">Ready for Alex</button>
+          <button type="button" data-s="live" class="adm">Live</button>
+          <button type="button" data-s="done" class="adm">Done</button>
+        </div>
+      </div>
+      <div class="r2">
+        <div class="bar"><div class="tr"><i id="pBar"></i></div><span id="pCount"></span></div>
+        <label class="who" id="whoL" hidden>Your name <input class="f" id="who" maxlength="60" placeholder="e.g. Ty"></label>
+        <button class="btn ghosty sm adm" id="copyLink" type="button">Copy fill-in link</button>
+        <span class="saved" id="saved" aria-live="polite"></span>
+      </div>
+      <nav class="jump" id="jump" aria-label="Sections"></nav>
+    </div>
+    <div id="secs"></div>
+    <p style="margin:22px 2px 0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--tx-mute);font-size:13px">
+      <span id="upd"></span>
+      <button class="danger adm" id="del" type="button">Delete this promo</button>
+    </p>
+  </div>
+</main>
+
+<div class="lock" id="lock" hidden>
+  <form id="lockF" autocomplete="off">
+    <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+    <h2>Promos is locked</h2>
+    <p>Same password as Analytics. It stays unlocked for 24 hours.</p>
+    <input class="f" type="password" id="lockP" placeholder="Password" aria-label="Password">
+    <div class="err" id="lockE" role="alert"></div>
+    <button class="btn" type="submit" id="lockB">Unlock</button>
+    <a href="/admin">← Back to members</a>
+  </form>
+</div>
+
+<script src="/admin/unlock.js?v=1"></script>
+<script>
+(function () {
+  var API = 'https://jaybonham.com/api/tv-promo';
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function load(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  // A promo's own fill-in link (?k=) works without an admin login, for that one promo only.
+  var K = ''; try { K = new URLSearchParams(location.search).get('k') || ''; } catch (e) {}
+  var ADMIN = !K;
+  var token = '', pass = '';
+  if (ADMIN) {
+    token = load('tv_token', '');
+    if (!token) { location.replace('/admin-login'); return; }
+    pass = window.TVUnlock ? TVUnlock.get() : '';
+    $('out').addEventListener('click', function () { try { localStorage.removeItem('tv_token'); localStorage.removeItem('tv_user'); } catch (e) {} if (window.TVUnlock) TVUnlock.clear(); location.replace('/admin-login'); });
+  } else {
+    $('navR').hidden = true; $('brand').removeAttribute('href'); $('brandTag').textContent = 'Promo sheet';
+    document.querySelectorAll('.adm').forEach(function (e) { e.hidden = true; });
+    $('whoL').hidden = false; $('who').value = load('tv_promo_who', '');
+    $('who').addEventListener('change', function () { store('tv_promo_who', $('who').value.trim()); });
+  }
+
+  // ---------- the sheet ----------
+  // t: text (default), area, date, pick. w: full width. Keys are what's saved, so don't rename them.
+  var S = [
+    { id: 'basics', h: 'The basics', p: 'What this promo is and who runs it.', f: [
+      { k: 'owner', l: 'Who runs it', hint: 'Who teaches it, who presents, who signs things off.' },
+      { k: 'kind', l: 'What kind of promo', t: 'pick', o: [['', 'Choose…'], ['free', 'Free only (lead magnet)'], ['paid', 'Paid only'], ['free_to_paid', 'Free first, then a paid offer']] },
+      { k: 'goal', l: 'The goal', w: 1, hint: 'e.g. 30 sales, 500 sign-ups. Helps decide the ad budget.' },
+      { k: 'site', l: 'Which site', t: 'pick', o: [['', 'Choose…'], ['thetradevault.co', 'thetradevault.co'], ['jaybonham.com', 'jaybonham.com'], ['new', 'Its own new domain'], ['alex', 'Alex decides']] },
+      { k: 'brand_from', l: 'Emails come from', hint: 'Whose name is on the emails and texts, e.g. Jay Bonham.' }
+    ] },
+    { id: 'dates', h: 'Dates', p: 'All times Eastern (ET). Leave blank what doesn\u2019t apply.', f: [
+      { k: 'ads_start', l: 'Ads start', t: 'date' },
+      { k: 'ads_end', l: 'Ads stop', t: 'date' },
+      { k: 'free_start', l: 'Free part starts', t: 'date', hint: 'The bootcamp, challenge or webinar series.' },
+      { k: 'free_end', l: 'Free part / free access ends', t: 'date' },
+      { k: 'doors_close', l: 'Doors close (last day to buy)', t: 'date' },
+      { k: 'paid_start', l: 'Paid program starts', t: 'date' },
+      { k: 'paid_end', l: 'Paid program ends', t: 'date' },
+      { k: 'dates_other', l: 'Anything else about dates', t: 'area', w: 1, hint: 'Who\u2019s away when, holidays to avoid, early-bird deadlines.' }
+    ] },
+    { id: 'free', h: 'The free offer', p: 'What people get for signing up. This is what the ads sell.', f: [
+      { k: 'free_name', l: 'Name', w: 1, hint: 'e.g. Free Slingshot Gold Bootcamp' },
+      { k: 'free_what', l: 'What they get', t: 'area', w: 1, hint: 'One per line. Scanners, sessions, videos, bonuses.' },
+      { k: 'free_access', l: 'What access, and when', t: 'area', w: 1, hint: 'What opens the moment they sign up, what opens later, when it all ends.' },
+      { k: 'free_card', l: 'Card up front?', t: 'pick', o: [['', 'Choose…'], ['no', 'No card, just name and email'], ['yes', 'Card up front, charged after']] },
+      { k: 'free_after', l: 'What happens when it ends', hint: 'Access removed? Moved to a trial? Offered the paid program?' }
+    ] },
+    { id: 'paid', h: 'The paid offer', p: 'What the promo sells.', f: [
+      { k: 'paid_name', l: 'Name', w: 1 },
+      { k: 'paid_promise', l: 'The promise, in a sentence', t: 'area', w: 1 },
+      { k: 'paid_what', l: 'What\u2019s in it', t: 'area', w: 1, hint: 'How it runs week by week, calls, homework, community, replays.' },
+      { k: 'paid_for', l: 'Who it\u2019s for', t: 'area' },
+      { k: 'paid_not_for', l: 'Who it\u2019s not for', t: 'area' },
+      { k: 'paid_bonus', l: 'Bonuses', t: 'area', w: 1 },
+      { k: 'paid_spots', l: 'Spots or limits', hint: 'e.g. 30 spots, or no limit.' },
+      { k: 'paid_where', l: 'Where it lives', hint: 'e.g. a folder in TradeVault, Skool, Whop, Telegram group.' }
+    ] },
+    { id: 'price', h: 'Price and payment', p: 'Every price someone could pay, so each gets the right checkout.', f: [
+      { k: 'price_full', l: 'Price', hint: 'e.g. $997' },
+      { k: 'price_regular', l: '"Normally" price (if shown)', hint: 'e.g. $1,500' },
+      { k: 'price_member', l: 'TradeVault member price' },
+      { k: 'price_skool', l: 'Skool group price' },
+      { k: 'price_plan', l: 'Payment plan', t: 'area', w: 1, hint: 'Deposit, then each payment with its amount and date.' },
+      { k: 'price_codes', l: 'Discount codes' },
+      { k: 'refunds', l: 'Refund policy' }
+    ] },
+    { id: 'live', h: 'Live sessions and webinars', p: 'Every live call: the free ones, the selling webinars and the program calls.', f: [
+      { k: 'sessions', l: 'Free sessions', t: 'area', w: 1, hint: 'One per line: date, time ET, who, topic.' },
+      { k: 'webinars', l: 'Selling webinars', t: 'area', w: 1, hint: 'One per line: date, time ET, who presents.' },
+      { k: 'paid_calls', l: 'Program calls', t: 'area', w: 1, hint: 'Days and times of the paid program\u2019s live calls.' },
+      { k: 'zoom', l: 'Zoom links', t: 'area', w: 1, hint: 'Link, meeting ID and passcode for each.' },
+      { k: 'replays', l: 'Replays', hint: 'Do people get replays? For how long?' }
+    ] },
+    { id: 'sales', h: 'Sales calls', p: 'For anyone who wants to talk before they buy.', f: [
+      { k: 'closers', l: 'Who takes the calls' },
+      { k: 'calendar', l: 'Calendar link', hint: 'The GHL calendar, or say "Alex sets one up".' },
+      { k: 'call_length', l: 'Call length' },
+      { k: 'after_webinar', l: 'What people do after the webinar', t: 'area', w: 1, hint: 'Buy now, book a call, or both.' }
+    ] },
+    { id: 'ads', h: 'Ads', p: 'What Alex needs to set the ads up.', f: [
+      { k: 'ads_budget', l: 'Daily budget' },
+      { k: 'ads_where', l: 'Where', hint: 'Facebook and Instagram, YouTube, TikTok.' },
+      { k: 'ads_videos', l: 'Ad videos and images', t: 'area', w: 1, hint: 'A Drive or Dropbox link, and which is which.' },
+      { k: 'ads_angles', l: 'Hooks and angles to try', t: 'area', w: 1 },
+      { k: 'ads_avoid', l: 'Words and claims to avoid', t: 'area', w: 1 }
+    ] },
+    { id: 'aff', h: 'Affiliates', p: 'Whether TradeVault affiliates can promote it.', f: [
+      { k: 'aff_on', l: 'Affiliates can promote it?', t: 'pick', o: [['', 'Choose…'], ['yes', 'Yes'], ['no', 'No']] },
+      { k: 'aff_commission', l: 'Their commission' },
+      { k: 'aff_notes', l: 'Anything they should know', t: 'area', w: 1 }
+    ] },
+    { id: 'words', h: 'Words and proof', p: 'What goes on the pages and in the emails.', f: [
+      { k: 'headline', l: 'Headline', w: 1 },
+      { k: 'bullets', l: 'The 3 biggest reasons to join', t: 'area', w: 1 },
+      { k: 'proof', l: 'Proof and testimonials', t: 'area', w: 1, hint: 'Links to screenshots, videos and student wins we\u2019re allowed to use.' },
+      { k: 'must_say', l: 'Must say', t: 'area' },
+      { k: 'never_say', l: 'Never say', t: 'area' }
+    ] },
+    { id: 'sign', h: 'Sign-off', p: 'Who checks things before they go live.', f: [
+      { k: 'approver', l: 'Who approves pages and emails' },
+      { k: 'deadline', l: 'Needs to be live by', t: 'date' },
+      { k: 'notes', l: 'Anything else for Alex', t: 'area', w: 1 }
+    ] }
+  ];
+  var KEYS = []; S.forEach(function (s) { s.f.forEach(function (f) { KEYS.push(f.k); }); });
+
+  function field(f) {
+    var inp;
+    if (f.t === 'area') inp = '<textarea class="f" data-k="' + f.k + '" id="f_' + f.k + '"></textarea>';
+    else if (f.t === 'pick') inp = '<select class="f" data-k="' + f.k + '" id="f_' + f.k + '">' + f.o.map(function (o) { return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; }).join('') + '</select>';
+    else inp = '<input class="f" type="' + (f.t === 'date' ? 'date' : 'text') + '" data-k="' + f.k + '" id="f_' + f.k + '">';
+    return '<label class="fd' + (f.w ? ' wide' : '') + '" id="w_' + f.k + '"><span>' + esc(f.l) + ' <em>Needed</em></span>' + inp + (f.hint ? '<small>' + esc(f.hint) + '</small>' : '') + '</label>';
+  }
+  $('secs').innerHTML = S.map(function (s, i) {
+    return '<section class="card sec" id="s_' + s.id + '"><h2><span class="n">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</span>' + esc(s.h) + '</h2><p>' + esc(s.p) + '</p><div class="fl">' + s.f.map(field).join('') + '</div></section>';
+  }).join('');
+
+  // ---------- api ----------
+  function api(action, body, q) {
+    var o = { method: body ? 'POST' : 'GET', headers: {} };
+    if (ADMIN) { o.headers.Authorization = 'Bearer ' + token; o.headers['X-Analytics-Pass'] = pass; }
+    if (body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
+    var url = API + '?action=' + action + (K ? '&k=' + encodeURIComponent(K) : '') + (q || '');
+    return fetch(url, o).then(function (r) {
+      if (ADMIN && r.status === 401) { location.replace('/admin-login'); throw new Error('auth'); }
+      if (ADMIN && r.status === 403) { showLock(true); throw new Error('locked'); }
+      return r.json().then(function (j) { if (!r.ok || !j.ok) throw new Error(j.error || 'Something went wrong'); return j; });
+    });
+  }
+  var tt;
+  function toast(m) {
+    var t = $('toast') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'toast', className: 'toast' }));
+    t.setAttribute('role', 'status'); t.textContent = m; t.hidden = false;
+    clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 3200);
+  }
+
+  // ---------- lock ----------
+  function showLock(fail) {
+    $('lock').hidden = false; $('lockP').value = ''; setTimeout(function () { $('lockP').focus(); }, 30);
+    if (fail && pass) { $('lockE').textContent = 'That password didn\u2019t work.'; var f = $('lockF'); f.classList.remove('no'); void f.offsetWidth; f.classList.add('no'); }
+    pass = ''; if (window.TVUnlock) TVUnlock.clear();
+  }
+  $('lockF').addEventListener('submit', function (e) {
+    e.preventDefault(); pass = $('lockP').value.trim(); if (!pass) return;
+    $('lockB').textContent = 'Checking\u2026';
+    api('list').then(function (j) {
+      if (window.TVUnlock) TVUnlock.set(pass);
+      $('lock').hidden = true; $('lockE').textContent = ''; gotList(j.promos);
+    }).catch(function () {}).then(function () { $('lockB').textContent = 'Unlock'; });
+  });
+
+  // ---------- list (admin) ----------
+  var promos = [], cur = null;
+  var STL = { draft: 'Filling in', ready: 'Ready for Alex', live: 'Live', done: 'Done' };
+  function when(s) { if (!s) return ''; var d = new Date(s); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+  function renderList() {
+    $('plist').hidden = false;
+    $('plist').innerHTML = promos.map(function (p) {
+      return '<button type="button" class="pc' + (cur && cur.id === p.id ? ' on' : '') + '" data-id="' + p.id + '"><span class="st ' + p.status + '"><i></i>' + STL[p.status] + '</span><b>' + esc(p.name) + '</b><small>' + p.filled + ' of ' + KEYS.length + ' filled \u00b7 ' + esc(when(p.updated_at)) + '</small></button>';
+    }).join('') + '<button type="button" class="pc add" id="newP">+ New promo</button>';
+  }
+  function gotList(list) {
+    promos = list || []; $('loading').hidden = true; renderList();
+    var want = +(location.hash.match(/^#p(\d+)$/) || [])[1] || +load('tv_promo_cur', 0);
+    var pick = promos.filter(function (p) { return p.id === want; })[0] || promos[0];
+    if (pick) open(pick.id);
+  }
+  $('plist').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'newP') {
+      flush();
+      api('new', { name: 'New promo' }).then(function (j) { promos.unshift(Object.assign({ filled: 0 }, j.promo)); show(j.promo); $('pName').select(); }).catch(function (e) { if (e.message !== 'locked') toast(e.message); });
+      return;
+    }
+    flush(); open(+b.getAttribute('data-id'));
+  });
+  function open(id) {
+    api('get', null, '&id=' + id).then(function (j) { show(j.promo); }).catch(function (e) { if (e.message !== 'locked') toast(e.message); });
+  }
+
+  // ---------- editor ----------
+  function show(p) {
+    cur = p; dirty = {};
+    if (ADMIN) { store('tv_promo_cur', p.id); history.replaceState(null, '', '#p' + p.id); renderList(); }
+    else { document.title = p.name + ' \u2014 Promo sheet'; $('kicker').textContent = 'Promo sheet'; $('sub').textContent = 'Fill in what you know and leave the rest blank. Everything saves as you type. When you\u2019re done, press \u201cReady for Alex\u201d.'; document.querySelector('.head h1').textContent = p.name; }
+    $('pName').value = p.name;
+    KEYS.forEach(function (k) { var el = $('f_' + k); el.value = p.data[k] || ''; });
+    setStatus(p.status); progress(); stamp();
+    $('loading').hidden = true; $('editor').hidden = false;
+  }
+  function setStatus(s) { [].forEach.call($('pStatus').children, function (b) { b.classList.toggle('on', b.getAttribute('data-s') === s); b.setAttribute('aria-checked', b.getAttribute('data-s') === s); }); }
+  function progress() {
+    var n = 0;
+    KEYS.forEach(function (k) { var has = !!$('f_' + k).value.trim(); $('w_' + k).classList.toggle('has', has); if (has) n++; });
+    $('pBar').style.width = Math.round(n / KEYS.length * 100) + '%';
+    $('pCount').textContent = n + ' of ' + KEYS.length + ' filled';
+    $('jump').innerHTML = S.map(function (s) {
+      var full = s.f.every(function (f) { return $('f_' + f.k).value.trim(); }), m = s.f.filter(function (f) { return !$('f_' + f.k).value.trim(); }).length;
+      return '<a href="#s_' + s.id + '" class="' + (full ? 'full' : '') + '" title="' + (full ? 'All filled' : m + ' to fill') + '"><i></i>' + esc(s.h) + '</a>';
+    }).join('');
+    if (ADMIN && cur) { var p = promos.filter(function (x) { return x.id === cur.id; })[0]; if (p) p.filled = n; }
+  }
+  function stamp() { $('upd').textContent = cur && cur.updated_at ? 'Last saved ' + when(cur.updated_at) + (cur.updated_by ? ' by ' + cur.updated_by : '') : ''; }
+
+  // save only the fields that changed, a moment after typing stops
+  var dirty = {}, timer = null, busy = false, again = false;
+  function mark(k, v) { dirty[k] = v; $('saved').textContent = 'Saving\u2026'; $('saved').classList.remove('bad'); clearTimeout(timer); timer = setTimeout(flush, 800); }
+  function flush(extra) {
+    clearTimeout(timer);
+    if (!cur) return Promise.resolve();
+    var ch = dirty; dirty = {};
+    var body = Object.assign({ id: cur.id, changes: ch, by: $('who').value.trim() }, extra || {});
+    if (!Object.keys(ch).length && !extra) return Promise.resolve();
+    if (busy) { Object.assign(dirty, ch); again = true; return Promise.resolve(); }
+    busy = true;
+    return api('save', body).then(function (j) {
+      var keepName = $('pName').value; cur.updated_at = j.promo.updated_at; cur.updated_by = j.promo.updated_by; cur.status = j.promo.status; cur.name = j.promo.name;
+      if (ADMIN) { promos.forEach(function (p) { if (p.id === cur.id) { p.name = cur.name; p.status = cur.status; p.updated_at = cur.updated_at; } }); renderList(); }
+      $('pName').value = keepName; $('saved').textContent = 'Saved'; stamp();
+    }).catch(function (e) {
+      Object.keys(ch).forEach(function (k) { if (!(k in dirty)) dirty[k] = ch[k]; });
+      if (e.message !== 'locked') { $('saved').textContent = 'Not saved'; $('saved').classList.add('bad'); toast(e.message + ' It\u2019ll retry.'); clearTimeout(timer); timer = setTimeout(flush, 5000); }
+    }).then(function () { busy = false; if (again) { again = false; flush(); } });
+  }
+  $('secs').addEventListener('input', function (e) { var k = e.target.getAttribute('data-k'); if (k) { mark(k, e.target.value); progress(); } });
+  $('secs').addEventListener('change', function (e) { var k = e.target.getAttribute('data-k'); if (k) { mark(k, e.target.value); progress(); } });
+  var nameT;
+  $('pName').addEventListener('input', function () { $('saved').textContent = 'Saving\u2026'; clearTimeout(nameT); nameT = setTimeout(function () { var n = $('pName').value.trim(); if (n) flush({ name: n }); }, 800); });
+  $('pStatus').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || !cur) return;
+    var s = b.getAttribute('data-s'); setStatus(s);
+    flush({ status: s }).then(function () { if (s === 'ready') toast('Marked ready for Alex.'); });
+  });
+  window.addEventListener('beforeunload', function (e) { if (Object.keys(dirty).length) { flush(); e.preventDefault(); e.returnValue = ''; } });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
+
+  // copy the fill-in link (admin)
+  $('copyLink').addEventListener('click', function () {
+    if (!cur || !cur.token) return;
+    var url = location.origin + '/admin/promos?k=' + cur.token, b = this;
+    var done = function () { b.textContent = 'Link copied'; setTimeout(function () { b.textContent = 'Copy fill-in link'; }, 2200); toast('Anyone with this link can fill in this promo, nothing else.'); };
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { prompt('Copy this link', url); }); else prompt('Copy this link', url);
+  });
+  // delete (admin): press twice
+  var sureT;
+  $('del').addEventListener('click', function () {
+    var b = this;
+    if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Press again to delete it for good'; clearTimeout(sureT); sureT = setTimeout(function () { b.classList.remove('sure'); b.textContent = 'Delete this promo'; }, 4000); return; }
+    api('delete', { id: cur.id }).then(function () {
+      b.classList.remove('sure'); b.textContent = 'Delete this promo';
+      promos = promos.filter(function (p) { return p.id !== cur.id; }); cur = null; dirty = {}; $('editor').hidden = true;
+      renderList(); if (promos[0]) open(promos[0].id); toast('Deleted');
+    }).catch(function (e) { if (e.message !== 'locked') toast(e.message); });
+  });
+
+  // ---------- start ----------
+  if (ADMIN) {
+    if (!pass) { $('loading').hidden = true; showLock(false); }
+    else api('list').then(function (j) { gotList(j.promos); }).catch(function (e) { if (e.message !== 'locked' && e.message !== 'auth') { $('loading').textContent = e.message; } });
+  } else {
+    api('get').then(function (j) { show(j.promo); }).catch(function (e) { $('loading').textContent = e.message; });
+  }
+})();
+</script>
+</body>
+</html>
