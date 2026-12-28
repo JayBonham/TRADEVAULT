@@ -10,7 +10,8 @@
   code_check GET    ?code=                    -> {available} is this link name free (the signup form asks as they fill it in)
   click      POST   code                      count a visit from an affiliate link
   payout     POST   (Bearer affiliate token)  request payout of everything ready
-  free_months GET   (Vercel cron, 4-hourly)   free month: 5+ paying members this month and the affiliate's own renewal
+  free_months GET   (Vercel cron, 4-hourly)   free month: 5+ paying members this month and the affiliate's own renewal;
+                                              also moves Gold Bootcamp trials' first charge to 11 Jan (_tv_bootcamp)
                                               isn't billed (free days on Whop); nothing comes off their commission;
                                               short but trials about to pay: renewal held up to 5 days. ?dry=1 = report only
   free_month POST   (Bearer admin token)      {id, dry?}  give that affiliate the free month now
@@ -478,7 +479,14 @@ class handler(BaseHTTPRequestHandler):
                 if r.get("result") != "skip" or r.get("membership"):  # skip the ones never looked up on Whop
                     report.append(r)
             c.close()
-            self._json(200, {"ok": True, "checked": len(ids), "dry": dry, "report": report})
+            boot = {}
+            if not dry:  # Gold Bootcamp trials: first charge on 11 Jan for any the hook missed
+                try:
+                    import _tv_bootcamp
+                    boot = _tv_bootcamp.align_all()
+                except Exception as e:
+                    A.log("TV_BOOTCAMP_ALIGN_ALL_ERR:", e)
+            self._json(200, {"ok": True, "checked": len(ids), "dry": dry, "report": report, "bootcamp": boot})
         except Exception as e:
             A.log("TV_AFF_FREE_MONTHS_ERR:", e)
             self._json(500, {"error": str(e)[:300]})

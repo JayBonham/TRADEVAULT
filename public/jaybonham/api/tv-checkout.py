@@ -30,9 +30,10 @@ CODE_RE = re.compile(r"^[a-z0-9_]{3,20}$")
 TRIAL_ROUTE = "tradevault-elite-copy-e7"
 TRIAL_ENDS = 1796014800  # 2026-11-30 00:00 ET
 TRIAL_PAGE = STORE + TRIAL_ROUTE + "/"
-# The $1 Gold Bootcamp (thetradevault.co/bootcamp): one-time $1, Whop ends access after 14 days.
-BOOTCAMP_PLAN = os.environ.get("TV_PLAN_BOOTCAMP", "").strip() or "plan_f0FXZRi7ZtM7T"
-BOOTCAMP_PAGE = STORE + "gold-bootcamp-access/"
+# Gold Bootcamp (thetradevault.co/bootcamp): free trial on Elite, card up front, first charge 11 Jan (_tv_bootcamp).
+import _tv_bootcamp
+BOOTCAMP_PLAN = _tv_bootcamp.PLAN
+BOOTCAMP_PAGE = "https://whop.com/checkout/" + BOOTCAMP_PLAN + "/"
 
 
 def trial_plan(cur):
@@ -118,7 +119,7 @@ class handler(BaseHTTPRequestHandler):
             if tier == "elite_trial":
                 meta["tv_trial"] = "1"
             if tier == "bootcamp":
-                meta["tv_bootcamp"] = "1"
+                meta.update(tv_trial="1", tv_bootcamp="1")
             if code:
                 meta["tv_ref"] = code
             if has_ad:

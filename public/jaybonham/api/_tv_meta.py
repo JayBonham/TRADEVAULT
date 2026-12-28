@@ -63,6 +63,9 @@ def is_trial_plan(pid):
     pid = str(pid or "").strip()
     if not pid:
         return False
+    import _tv_bootcamp  # the Gold Bootcamp free trial on Elite counts too (first charge 11 Jan)
+    if _tv_bootcamp.is_plan(pid):
+        return True
     if "id" not in _trial_plan:
         _trial_plan["id"] = os.environ.get("TV_PLAN_ELITE_TRIAL", "").strip()
         if not _trial_plan["id"]:
