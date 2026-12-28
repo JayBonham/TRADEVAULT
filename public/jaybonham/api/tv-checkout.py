@@ -1,4 +1,4 @@
-"""TradeVault checkout with the affiliate attached. Route: /api/tv-checkout?plan=tools|community|elite|elite_trial&ref=CODE
+"""TradeVault checkout with the affiliate attached. Route: /api/tv-checkout?plan=tools|community|elite|elite_trial|bootcamp&ref=CODE
        or ...&src=meta&campaign=..&content=<ad>&fbclid=..&fbc=..&fbp=.. (from an ad, with or without ref)
 
 The pricing buttons on thetradevault.co send visitors who came through an affiliate link here.
@@ -30,6 +30,9 @@ CODE_RE = re.compile(r"^[a-z0-9_]{3,20}$")
 TRIAL_ROUTE = "tradevault-elite-copy-e7"
 TRIAL_ENDS = 1796014800  # 2026-11-30 00:00 ET
 TRIAL_PAGE = STORE + TRIAL_ROUTE + "/"
+# The $1 Gold Bootcamp (thetradevault.co/bootcamp): one-time $1, Whop ends access after 14 days.
+BOOTCAMP_PLAN = os.environ.get("TV_PLAN_BOOTCAMP", "").strip() or "plan_f0FXZRi7ZtM7T"
+BOOTCAMP_PAGE = STORE + "gold-bootcamp-access/"
 
 
 def trial_plan(cur):
@@ -83,9 +86,9 @@ class handler(BaseHTTPRequestHandler):
         # The Black Friday trial ends with Sun 29 Nov 2026 (ET); after that a trial link checks out as Elite.
         if tier == "elite_trial" and time.time() >= TRIAL_ENDS:
             tier = "elite"
-        if tier not in PRODUCTS and tier != "elite_trial":
+        if tier not in PRODUCTS and tier not in ("elite_trial", "bootcamp"):
             return self._go(STORE)
-        fallback = TRIAL_PAGE if tier == "elite_trial" else PRODUCTS[tier][1]
+        fallback = TRIAL_PAGE if tier == "elite_trial" else BOOTCAMP_PAGE if tier == "bootcamp" else PRODUCTS[tier][1]
         # From an ad (the /trial page passes its utm_* / fbclid): the checkout carries the source too.
         arg = lambda k, n=120: (q.get(k) or [""])[0].strip()[:n]
         ad = {"src": arg("src", 40), "medium": arg("medium", 40), "campaign": arg("campaign", 80),
@@ -105,15 +108,17 @@ class handler(BaseHTTPRequestHandler):
                     code = ""
             else:
                 code = ""
-            pid = trial_plan(cur) if tier == "elite_trial" else plan_id(cur, tier)
+            pid = trial_plan(cur) if tier == "elite_trial" else BOOTCAMP_PLAN if tier == "bootcamp" else plan_id(cur, tier)
             c.commit()
             if not pid:
                 c.close()
                 log("TV_CHECKOUT: no plan id for", tier)
                 return self._go(fallback, "no plan id for " + tier)
-            meta = {"tv_tier": "elite" if tier == "elite_trial" else tier}
+            meta = {"tv_tier": "elite" if tier in ("elite_trial", "bootcamp") else tier}
             if tier == "elite_trial":
                 meta["tv_trial"] = "1"
+            if tier == "bootcamp":
+                meta["tv_bootcamp"] = "1"
             if code:
                 meta["tv_ref"] = code
             if has_ad:

@@ -24,7 +24,18 @@ TV_ROUTES = {"sniper-tools": "Tradevault Tools", "sniper-community-3c": "Tradeva
              "tradevault-tools-partner-killshot": "Tradevault Tools Partner - Killshot",
              "tradevault-tools-partner-smartshot": "Tradevault Tools Partner - Smartshot",
              "tradevault-tools-partner-killshot-smartshot": "Tradevault Tools Partner - Killshot + Smartshot",
-             "tradevault-tools-jay-live": "Tradevault Community Partner - Jay Live + Killshot"}
+             "tradevault-tools-jay-live": "Tradevault Community Partner - Jay Live + Killshot",
+             "gold-bootcamp-access": "Tradevault Elite (Gold Bootcamp)"}
+# The $1 Gold Bootcamp (thetradevault.co/bootcamp): one-time $1, Whop ends access after 14 days.
+# Its buyers are handled like the 7-day trial (tv-trial, setup without signals), plus tv-bootcamp-jan27.
+BOOTCAMP_PLAN = os.environ.get("TV_PLAN_BOOTCAMP", "").strip() or "plan_f0FXZRi7ZtM7T"
+BOOTCAMP_TITLE = "Tradevault Elite (Gold Bootcamp)"
+
+
+def is_bootcamp(data, plan, prod):
+    meta = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
+    return (str(prod.get("route") or "") == "gold-bootcamp-access" or bool(meta.get("tv_bootcamp"))
+            or BOOTCAMP_PLAN in (str(plan.get("id") or ""), str(data.get("plan_id") or "")))
 
 # Signatures are checked and logged on every event; rejecting bad ones is switched on
 # once a real Whop event has been seen to pass (GET /api/whop-hook?sig=1).
@@ -260,7 +271,7 @@ class handler(BaseHTTPRequestHandler):
                     page = self._whop_get("/api/v1/payments?" + scope + q)
                 for p in page.get("data") or []:
                     title = tv_title(p)
-                    if not title:
+                    if not title or title == BOOTCAMP_TITLE:  # $1 bootcamp payments aren't sales
                         continue
                     prod = p.get("product") if isinstance(p.get("product"), dict) else {}
                     p["product"] = dict(prod, title=title)
@@ -650,6 +661,9 @@ class handler(BaseHTTPRequestHandler):
                     data.get("plan_id") or data.get("product_slug") or "").strip()
         title = str(prod.get("title") or prod.get("name") or
                     plan.get("title") or plan.get("name") or "").strip()
+        bootcamp = is_bootcamp(data, plan, prod)
+        if bootcamp:
+            title = BOOTCAMP_TITLE
 
         if not email:
             # v1 membership events can omit the email; payment.succeeded carries it. 200 so Whop doesn't retry.
@@ -708,6 +722,11 @@ class handler(BaseHTTPRequestHandler):
                     tags = tags + ["tv-trial-converted"]
             except Exception as e:
                 print("TV_SRC_TAGS_ERR:", e, file=sys.stderr)
+            if bootcamp:
+                # $1 paid, but it never renews: a trial member for setup and the board, never "converted".
+                is_trial, converted = True, False
+                tags = [t for t in tags if t != "tv-trial-converted"]
+                tags += [t for t in ("tv-trial", "tv-bootcamp-jan27") if t not in tags]
 
         ghl_result = self._ghl_upsert(email, first, last, phone, tags, jay="tradevault-purchased" not in tags)
         if converted and ghl_result.get("contact"):
@@ -733,7 +752,8 @@ class handler(BaseHTTPRequestHandler):
                 amount = money(data.get(k))
                 if amount:
                     break
-            if event_type == "payment.succeeded" and data.get("id") and amount:
+            # The $1 bootcamp isn't logged as a sale; an affiliate gets it as a trial signup (below).
+            if event_type == "payment.succeeded" and data.get("id") and amount and not bootcamp:
                 sys.path.insert(0, sys_path)
                 import _tv_aff
                 tier = next((t.split("-", 1)[1] for t in tags if t in ("tradevault-tools", "tradevault-community", "tradevault-elite")), "")
