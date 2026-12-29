@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Join live: One Strategy for 2027 with Jay &amp; Ty</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/assets/tv-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--g0:#050A14;--hair-2:rgba(255,255,255,.14);--tx:#EAF0FA;--tx-dim:#B3C0D4;--tx-mute:#7F8DA3;--acc:#4B9EFF;--cy:#58E9FF;
+  --display:'Instrument Sans',system-ui,sans-serif;--body:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;color:var(--tx);font-family:var(--body);font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased;
+  background:radial-gradient(900px 600px at 50% 0%,rgba(28,72,170,.35),transparent 70%),var(--g0);
+  display:grid;place-items:center;padding:40px max(20px,env(safe-area-inset-left)) 40px max(20px,env(safe-area-inset-right))}
+.box{width:100%;max-width:620px;text-align:center}
+.logo{height:24px;margin:0 auto 34px;display:block}
+.hosts{border-radius:22px;overflow:hidden;border:1px solid var(--hair-2);margin-bottom:28px}
+.hosts img{display:block;width:100%;aspect-ratio:16/8;object-fit:cover;object-position:center 30%}
+.mono{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cy)}
+h1{font-family:var(--display);font-size:clamp(32px,6vw,46px);line-height:1.05;letter-spacing:-.02em;margin:12px 0 12px;text-wrap:balance}
+p{color:var(--tx-dim)}
+.cd{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:26px auto 0;max-width:420px}
+.cd div{border:1px solid var(--hair-2);border-radius:14px;padding:12px 0;background:rgba(14,26,46,.7)}
+.cd b{display:block;font-family:var(--display);font-size:30px;line-height:1}
+.cd span{font-size:11px;color:var(--tx-mute);text-transform:uppercase;letter-spacing:.12em}
+.btn{display:inline-flex;justify-content:center;align-items:center;gap:10px;margin-top:26px;padding:17px 30px;border-radius:999px;background:var(--acc);color:#050A14;font-weight:700;text-decoration:none;box-shadow:0 0 40px rgba(88,233,255,.35)}
+.note{font-size:14px;color:var(--tx-mute);margin-top:18px}
+</style>
+</head>
+<body>
+<main class="box">
+  <img class="logo" src="/assets/tv-logo.png" alt="The Trade Vault">
+  <div class="hosts"><img src="/assets/accel-hosts.webp" alt="Jay Bonham and Tyler Collins"></div>
+  <p class="mono" data-when-ribbon>Live · Wednesday Dec 30 · 2:00 PM ET</p>
+  <h1 id="h">You’re early. The live link appears here before we start.</h1>
+  <p id="p">Keep this page open. As soon as Jay and Ty are ready, it takes you straight in. <span data-when-local></span></p>
+  <div class="cd" data-cd>
+    <div><b data-d>--</b><span>Days</span></div><div><b data-h>--</b><span>Hrs</span></div>
+    <div><b data-m>--</b><span>Min</span></div><div><b data-s>--</b><span>Sec</span></div>
+  </div>
+  <a class="btn" id="go" href="#" hidden>Join live now →</a>
+  <p class="note">Not registered yet? <a href="/30day" style="color:var(--cy)">Save your free seat</a> to get the calendar invite.</p>
+</main>
+<script>
+/* Loads the schedule fresh (no cache) and forwards to WEBINAR.joinUrl once it's set; checks again every minute. */
+(function () {
+  function check() {
+    var s = document.createElement('script');
+    s.src = '/30day/schedule.js?t=' + Date.now();
+    s.onload = function () {
+      var url = window.WEBINAR && WEBINAR.joinUrl;
+      if (url) {
+        var a = document.getElementById('go'); a.href = url; a.hidden = false;
+        document.getElementById('h').textContent = 'We’re live. Taking you in…';
+        document.getElementById('p').textContent = 'If nothing happens, tap the button.';
+        location.replace(url);
+        return;
+      }
+    };
+    document.head.appendChild(s);
+  }
+  check();
+  setInterval(check, 60000);
+})();
+</script>
+</body>
+</html>

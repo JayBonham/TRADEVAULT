@@ -65,6 +65,15 @@ def _api(tok, method, path, body=None, headers=None):
     return r.status, data
 
 
+def _utc(s):
+    """Google's dateTime ('2026-12-30T19:00:00-05:00' or '...Z') -> aware UTC datetime, or None."""
+    from datetime import datetime, timezone
+    try:
+        return datetime.fromisoformat((s or "").replace("Z", "+00:00")).astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+
 def add_guest(inv, day, email, name=""):
     """Add email as a guest on that night's event (creating the event if needed). Returns (ok, info)."""
     tok = _token()
@@ -92,6 +101,17 @@ def add_guest(inv, day, email, name=""):
             return False, "google get %s %s" % (st, str(ev)[:200])
         if ev.get("status") == "cancelled":
             return False, "event %s is cancelled" % eid
+        # the session was moved or its link changed since the event was made: fix it and tell every guest
+        want = {"summary": inv.TITLE, "description": inv.description(day), "location": inv.zoom(day)[0],
+                "start": {"dateTime": start.isoformat().replace("+00:00", "Z"), "timeZone": "America/New_York"},
+                "end": {"dateTime": end.isoformat().replace("+00:00", "Z"), "timeZone": "America/New_York"}}
+        have_start = _utc((ev.get("start") or {}).get("dateTime"))
+        if have_start != start or (ev.get("location") or "") != want["location"]:  # not the description: Google may reformat it
+            st, ev2 = _api(tok, "PATCH", "/" + eid + "?sendUpdates=all", want, {"If-Match": ev.get("etag", "*")})
+            if st == 412:
+                continue
+            if st < 300:
+                ev = ev2
         guests = ev.get("attendees") or []
         if any((g.get("email") or "").lower() == email for g in guests):
             return True, "already a guest"

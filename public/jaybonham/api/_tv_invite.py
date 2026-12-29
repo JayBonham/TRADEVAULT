@@ -41,6 +41,8 @@ UID_PREFIX = "tv-webinar-"        # iCalendar UID, one per night
 EVENT_PREFIX = "tvsession"        # Google Calendar event id (letters a-v and digits only)
 INVITE_TABLE = "jb_webinar_invites"
 BREVO_TAG = "tv-webinar-invite"
+JOIN_LABEL = "Join on Zoom &rarr;"
+WHERE = "Zoom"  # shown under the time when there's no Zoom meeting id
 
 
 def zoom(day=None):
@@ -101,6 +103,8 @@ def _fold(line):
 
 def description(day=None):
     link, mid, pw = zoom(day)
+    if not mid:  # not a Zoom meeting (e.g. live inside The Trade Vault): just the link
+        return BLURB + "\n\nJoin here: " + link + "\n\nJoin a few minutes early."
     return (BLURB + "\n\n"
             "Join on Zoom: " + link + "\nMeeting ID: " + mid + "\nPasscode: " + pw +
             "\n\nJoin a few minutes early. You may be held in the waiting room for a moment.")
@@ -164,9 +168,9 @@ def email_html(day, first):
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:22px;background:#0F1B30;border:1px solid #23406B;border-radius:12px;"><tr><td style="padding:20px 22px;{font}">
     <div style="color:#EAF0FA;font-size:18px;font-weight:700;">{TITLE}</div>
     <div style="color:#EAF0FA;font-size:15px;font-weight:600;margin-top:10px;">{w}</div>
-    <div style="color:#7F8DA3;font-size:13px;margin-top:6px;">Zoom · Meeting ID {ZOOM_ID} · Passcode {ZOOM_PASS}</div>
+    <div style="color:#7F8DA3;font-size:13px;margin-top:6px;">{("Zoom · Meeting ID " + ZOOM_ID + " · Passcode " + ZOOM_PASS) if ZOOM_ID else WHERE}</div>
   </td></tr></table>
-  <div style="margin-top:22px;">{btn(ZOOM, "Join on Zoom &rarr;", "#4B9EFF", "#06101F")}{btn(gcal_link(day).replace("&", "&amp;"), "Add to Google Calendar", "#16233A", "#EAF0FA")}</div>
+  <div style="margin-top:22px;">{btn(ZOOM, JOIN_LABEL, "#4B9EFF", "#06101F")}{btn(gcal_link(day).replace("&", "&amp;"), "Add to Google Calendar", "#16233A", "#EAF0FA")}</div>
   <p style="margin:8px 0 0;color:#7F8DA3;font-size:13px;line-height:1.6;">On iPhone or Outlook, open the attached invite.ics to add it.</p>
   <p style="margin:22px 0 0;color:#EAF0FA;font-size:16px;">See you there,<br><b>{SIGN}</b></p>
 </td></tr>

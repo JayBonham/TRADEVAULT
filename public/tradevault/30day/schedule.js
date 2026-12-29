@@ -2,15 +2,17 @@
    30-DAY TRADING ACCELERATOR WEBINAR SCHEDULE: source of truth for /30day pages.
    One-off sessions (not weekly). Shows the next session that hasn't finished;
    after the last one it keeps showing the last one.
-   Keep in step with public/jaybonham/api/_tv_accel_invite.py (SESSIONS, time, Zoom).
+   Keep in step with public/jaybonham/api/_tv_accel_invite.py (SESSIONS, time).
+   It's live inside The Trade Vault. Every invite and page links to /30day/live, which sends people on to joinUrl
+   (empty until Jay gives the link; the page then says the link appears there before it starts).
    ================================================================= */
 var WEBINAR = {
   sessions: ['2026-12-30'],         // ET dates (YYYY-MM-DD)
-  hour: 19, minute: 0,              // 7:00 PM ET (midnight UK)
+  hour: 14, minute: 0,              // 2:00 PM ET (7:00 PM UK)
   tz: 'America/New_York', tzLabel: 'ET',
-  // Jay's Trade Vault Zoom room until he gives this webinar its own meeting
-  zoom: 'https://us06web.zoom.us/j/83016010465?pwd=9l0chVUgsggvdn4V4ubowAlUrNLHJ5.1',
-  zoomId: '830 1601 0465', zoomPass: '577782',
+  zoom: 'https://thetradevault.co/30day/live',   // the link in invites and buttons (stable)
+  joinUrl: '',                                  // where /30day/live sends people: the TradeVault live room link from Jay
+  zoomId: '', zoomPass: '',
   durationMin: 90,
   liveWindowMin: 105,
   title: 'One Strategy for 2027: Free Live Training with Jay Bonham & Tyler Collins',
@@ -59,7 +61,7 @@ window.JBW = (function () {
   }
 
   var z = function (dt) { return dt.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); };
-  var details = 'Free live training with Jay Bonham and Tyler Collins: why most traders stay stuck at break-even, and the one-strategy plan for 2027.\n\nJoin on Zoom: ' + WEBINAR.zoom + '\nMeeting ID: ' + WEBINAR.zoomId + '\nPasscode: ' + WEBINAR.zoomPass + '\n\nJoin a few minutes early. You may be held in the waiting room for a moment.';
+  var details = 'Free live training with Jay Bonham and Tyler Collins: why most traders stay stuck at break-even, and the one-strategy plan for 2027.\n\nIt\'s live inside The Trade Vault. Join here: ' + WEBINAR.zoom + '\n\nJoin a few minutes early.';
   var gcal = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(WEBINAR.title) +
              '&dates=' + z(start) + '/' + z(end) + '&details=' + encodeURIComponent(details) + '&location=' + encodeURIComponent(WEBINAR.zoom);
 
@@ -79,6 +81,7 @@ window.JBW = (function () {
 
   var pad = function (n) { return (n < 10 ? '0' : '') + n; };
   function countdown() {
+    if (window.__jbwCd) return; window.__jbwCd = 1;  // /30day/live reloads this file every minute
     function tick() {
       var ms = start.getTime() - Date.now();
       if (ms <= 0) {
@@ -118,7 +121,7 @@ window.JBW = (function () {
     set('[data-when-full],[data-when-full2]', J.dateL + ' at ' + J.time);
     set('[data-yr]', new Date().getFullYear());
     document.querySelectorAll('[data-zoom]').forEach(function (a) { a.href = WEBINAR.zoom; });
-    set('[data-zoom-info]', 'MEETING ID ' + WEBINAR.zoomId + ' · PASSCODE ' + WEBINAR.zoomPass);
+    set('[data-zoom-info]', 'THETRADEVAULT.CO/30DAY/LIVE');
     document.querySelectorAll('[data-gcal]').forEach(function (a) { a.href = gcal; });
     document.querySelectorAll('[data-ics]').forEach(function (b) { b.addEventListener('click', ics); });
     if (document.querySelector('[data-cd]')) countdown();
