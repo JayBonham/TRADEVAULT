@@ -124,6 +124,10 @@
     "api/tv-ads.py": {
       "maxDuration": 60,
       "excludeFiles": "{assets,academy,admin,affiliate,apply,beforeyougo,book,booked,free-download,join,privacy,risk,schedule-call,terms,workshop}/**"
+    },
+    "api/tv-accel-remind.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{assets,academy,admin,affiliate,apply,beforeyougo,book,booked,free-download,join,privacy,risk,schedule-call,terms,workshop}/**"
     }
   },
   "redirects": [
@@ -173,6 +177,10 @@
     {
       "path": "/api/tv-pm?action=payday",
       "schedule": "30 15,16 * * *"
+    },
+    {
+      "path": "/api/tv-accel-remind",
+      "schedule": "*/10 * * * *"
     }
   ]
 }
