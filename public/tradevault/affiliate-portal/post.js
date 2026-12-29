@@ -159,7 +159,7 @@
     y -= 26;
     var h = 74, cta = S.cta === 'auto' ? (S.size === 'story' ? 'link' : 'bio') : S.cta;
     // CTA pill: affiliates share their own trial link (link in bio / story link sticker), so no code here
-    var label = 'Start 7 days free →';
+    var label = 'Join the free bootcamp →';
     font(c, 700, 30, DISP); var tw = c.measureText(label).width, pw = tw + 64;
     c.save(); c.shadowColor = 'rgba(47,123,255,.6)'; c.shadowBlur = 36; rr(c, pad, y - h, pw, h, h / 2); c.fillStyle = C.blue; c.fill(); c.restore();
     c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(label, pad + 32, y - h / 2 + 1); c.textBaseline = 'alphabetic';
@@ -534,7 +534,7 @@
           '<section class="pb-step" data-s="4" hidden><h3>Pick your look</h3>' +
             '<div class="pb-thumbs">' + TEMPLATES.map(function (t, i) { return '<button type="button" data-tpl="' + i + '"' + (i === S.tpl ? ' class="on"' : '') + '><canvas></canvas><span>' + t[1] + '</span></button>'; }).join('') + '</div>' +
             '<div class="lbl">Call to action</div>' + seg('cta', [['auto', 'Auto'], ['bio', 'Link in bio'], ['link', 'Tap the link (story)'], ['none', 'None']]) +
-            '<div class="pb-note">Put your trial link in your bio or on a story link sticker: <b>' + (OPT.trial || '') + '</b></div>' +
+            '<div class="pb-note">Put your bootcamp link in your bio or on a story link sticker: <b>' + (OPT.trial || '') + '</b></div>' +
             '<div class="lbl">Caption</div><div class="pb-cap"></div><div><button type="button" class="btn-g" id="pbCopy">Copy caption</button> <button type="button" class="btn-g" id="pbDl2" hidden>Download PNG</button></div></section>' +
           '<div class="pb-navb"><button type="button" class="btn-g" id="pbBack">Back</button><button type="button" class="btn" id="pbNext">Next</button></div>' +
         '</div>' +

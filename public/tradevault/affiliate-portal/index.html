@@ -161,7 +161,9 @@ td.who b{display:block;font-weight:500}
 .links .linkcard .shot img{min-height:100px}
 .links .biglink{padding:10px 14px;margin-top:6px}
 .links .biglink code{font-size:14px}
-.links .webcard,.links .replaycard,.links .trialcard{margin-top:12px}
+.links .webcard,.links .replaycard,.links .trialcard,.links .accelcard{margin-top:12px}
+.accelcard{border-color:rgba(88,233,255,.45)}
+.accelcard .mono{color:var(--cy)}
 .trialcard{border-color:rgba(34,211,154,.5);background:linear-gradient(160deg,rgba(20,90,70,.35),rgba(10,26,54,.7))}
 .trialcard .mono{color:#7BE0B0}
 .gamecard{margin-top:12px;border-color:rgba(245,184,75,.5);background:linear-gradient(160deg,rgba(120,80,20,.35),rgba(10,26,54,.7))}
@@ -247,15 +249,26 @@ td.who span{display:block;font-size:12.5px;color:var(--tx-mute);margin-top:2px}
       </div>
     </section>
 
-    <section class="card linkcard hasshot trialcard" aria-label="Your free trial link">
-      <a class="shot" href="/trial" target="_blank" rel="noopener"><img src="/assets/promo/preview-trial.jpg" alt="The Trade Vault 7-day free trial page" loading="lazy"><span>7-day free trial</span></a>
+    <section class="card linkcard hasshot trialcard" aria-label="Your free bootcamp link">
+      <a class="shot" href="/bootcamp" target="_blank" rel="noopener"><img src="/assets/promo/preview-bootcamp.jpg" alt="The free Slingshot Gold Bootcamp page" loading="lazy"><span>Free Gold Bootcamp</span></a>
       <div style="min-width:0">
-        <span class="mono">🔓 Your free trial link · New</span>
-        <span class="goes">To the 7-day free trial: scanners, live sessions and every Academy free for 7 days, then Elite at $124.99/month.</span>
+        <span class="mono">🔓 Your free bootcamp link · New</span>
+        <span class="goes">To the free Slingshot Gold Bootcamp with Jay, live 4 to 11 January. Everyone who joins also gets the whole Trade Vault free until 11 January, then Elite at $124.99/month unless they cancel.</span>
         <div class="biglink"><code id="trialLink"></code></div>
       </div>
       <button class="btn copy" id="copyTrial" type="button">Copy link</button>
-      <div class="more"><span>Every trial started through this link is credited to you. You earn when their membership starts on day 8. Graphics and captions for it are in the <a href="#kit" data-go="kit" style="color:var(--acc)">Promo kit</a>.</span></div>
+      <div class="more"><span>Every bootcamp sign-up through this link is credited to you, and you earn when their Elite membership starts on 11 January. Graphics and captions are in the <a href="#kit" data-go="kit" style="color:var(--acc)">Promo kit</a>.</span></div>
+    </section>
+
+    <section class="card linkcard hasshot accelcard" aria-label="Your Accelerator webinar link">
+      <a class="shot" href="/30day" target="_blank" rel="noopener"><img src="/assets/promo/preview-30day.jpg" alt="The free One Strategy for 2027 training sign-up page" loading="lazy"><span>Free live training</span></a>
+      <div style="min-width:0">
+        <span class="mono">● Your Jay &amp; Ty live training link · New</span>
+        <span class="goes">To the free live training with Jay and Ty, Wednesday 30 December at 7PM ET (midnight UK): why traders stay stuck at break-even, and the one-strategy plan for 2027. For traders who already trade, not total beginners.</span>
+        <div class="biglink"><code id="accelLink"></code></div>
+      </div>
+      <button class="btn copy" id="copyAccel" type="button">Copy link</button>
+      <div class="more"><span>Every sign-up through this link is recorded as yours, by email, so it still counts if they buy later on another device.</span></div>
     </section>
 
     <section class="card linkcard hasshot gamecard" aria-label="Your chart game link">
@@ -449,7 +462,7 @@ td.who span{display:block;font-size:12.5px;color:var(--tx-mute);margin-top:2px}
   $('retry').addEventListener('click', load);
 
   function links(code) {
-    return { main: SITE + '/?ref=' + code, pricing: SITE + '/?ref=' + code + '#pricing', pl: SITE + '/pl?ref=' + code, webinar: SITE + '/webinar?ref=' + code, replay: SITE + '/webinar/replay?ref=' + code, trial: SITE + '/trial?ref=' + code, game: SITE + '/spot?ref=' + code };
+    return { main: SITE + '/?ref=' + code, pricing: SITE + '/?ref=' + code + '#pricing', pl: SITE + '/pl?ref=' + code, webinar: SITE + '/webinar?ref=' + code, replay: SITE + '/webinar/replay?ref=' + code, trial: SITE + '/bootcamp?ref=' + code, bootcamp: SITE + '/bootcamp?ref=' + code, accel: SITE + '/30day?ref=' + code, game: SITE + '/spot?ref=' + code };
   }
 
   function copy(text, btn, label) {
@@ -521,7 +534,7 @@ td.who span{display:block;font-size:12.5px;color:var(--tx-mute);margin-top:2px}
     $('review').hidden = !pend; $('app').classList.toggle('pend', pend); $('sideCode').textContent = d.code;
     if (pend) showTab('payouts', true);
     $('revEmail').textContent = d.email; $('revLink').textContent = L.main;
-    $('link').textContent = L.main; $('replayLink').textContent = L.replay; $('trialLink').textContent = L.trial; $('gameLink').textContent = L.game;
+    $('link').textContent = L.main; $('replayLink').textContent = L.replay; $('trialLink').textContent = L.trial; $('accelLink').textContent = L.accel; $('gameLink').textContent = L.game;
     var W = d.webinar || {};
     var O = W.optins || [];
     $('webCard').hidden = !W.on; $('webLink').textContent = L.webinar; $('webN').textContent = O.length;
@@ -535,7 +548,7 @@ td.who span{display:block;font-size:12.5px;color:var(--tx-mute);margin-top:2px}
     // Promo kit first and on its own, so nothing later on the dashboard can leave it blank.
     (function kit(n) {
       try {
-        if (window.TVKit) return TVKit.render($('kit'), { main: L.main, webinar: L.webinar, replay: L.replay, trial: L.trial, webOn: !!W.on });
+        if (window.TVKit) return TVKit.render($('kit'), { main: L.main, webinar: L.webinar, replay: L.replay, trial: L.trial, accel: L.accel, webOn: !!W.on });
         if (n < 20) return setTimeout(function () { kit(n + 1); }, 250);
         $('kit').innerHTML = '<p class="help" style="padding:20px 0">The promo kit didn\u2019t load. Refresh the page to try again.</p>';
       } catch (e) { try { console.error('kit', e); } catch (x) {} }
@@ -729,6 +742,7 @@ td.who span{display:block;font-size:12.5px;color:var(--tx-mute);margin-top:2px}
   var h0 = location.hash.slice(1); showTab(ALIAS[h0] || h0 || 'links', true);
   $('copyMain').addEventListener('click', function () { copy(links(data.code).main, this, 'Copy link'); });
   $('copyTrial').addEventListener('click', function () { copy(links(data.code).trial, this, 'Copy link'); });
+  $('copyAccel').addEventListener('click', function () { copy(links(data.code).accel, this, 'Copy link'); });
   $('copyGame').addEventListener('click', function () { copy(links(data.code).game, this, 'Copy link'); });
   $('copyReplay').addEventListener('click', function () { copy(links(data.code).replay, this, 'Copy link'); });
   $('copyWeb').addEventListener('click', function () { copy(links(data.code).webinar, this, 'Copy link'); });

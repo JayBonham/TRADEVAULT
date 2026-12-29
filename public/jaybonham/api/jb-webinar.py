@@ -5,6 +5,8 @@ POST {name, email, phone, session (ISO UTC start), page, ref, aff, utm_*}
       workshop-registered, workshop-YYYY-MM-DD
     or, for program "tradevault" (thetradevault.co/webinar):
       tv-webinar-registered, tv-webinar-YYYY-MM-DD
+    or, for program "accelerator" (thetradevault.co/30day, the 30-Day Trading Accelerator webinar):
+      accel-webinar-registered, accel-webinar-YYYY-MM-DD
  3. Forwards the payload to a GHL inbound webhook if GHL_WEBINAR_WEBHOOK is set.
 """
 import http.client
@@ -70,8 +72,10 @@ class handler(BaseHTTPRequestHandler):
             local_day = session.astimezone(ZoneInfo("America/New_York"))
         except Exception:
             local_day = session - timedelta(hours=5)
-        tv = _clip(b.get("program"), 20) == "tradevault"
-        prefix = "tv-webinar-" if tv else "workshop-"
+        program = _clip(b.get("program"), 20)
+        accel = program == "accelerator"
+        tv = program == "tradevault" or accel  # both are Trade Vault (same GHL account, affiliate codes, invite)
+        prefix = "accel-webinar-" if accel else "tv-webinar-" if tv else "workshop-"
         session_tag = prefix + local_day.strftime("%Y-%m-%d")
         first, _, last = name.partition(" ")
         utm = {k: _clip(b.get(k), 120) for k in ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid")}
@@ -81,18 +85,22 @@ class handler(BaseHTTPRequestHandler):
         if not AFF_RE.match(aff):
             aff = ""
 
-        tags = [prefix + "registered", session_tag] + (["tv-webinar-aff-" + aff] if aff else [])
-        ghl = self._ghl(first, last, email, phone, tags,
-                        "Trade Vault webinar registration" if tv else "Workshop registration", jay=not tv)
+        tags = [prefix + "registered", session_tag] + ([prefix + "aff-" + aff] if aff else [])
+        source = "Accelerator webinar registration" if accel else "Trade Vault webinar registration" if tv else "Workshop registration"
+        ghl = self._ghl(first, last, email, phone, tags, source, jay=not tv)
         if tv:
-            utm["program"] = "tradevault"  # marks the backup row
+            utm["program"] = program  # marks the backup row
         saved = self._save(name, email, phone, session, utm, ref, aff)
         if tv:  # calendar invite for their session (once per email + session; GHL can also trigger it)
             try:
                 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-                import _tv_invite as inv
                 day = local_day.strftime("%Y-%m-%d")
-                inv.send(email, name, inv.MOVED.get(day, day))
+                if accel:
+                    import _tv_accel_invite as ainv
+                    ainv.send(email, name, day)
+                else:
+                    import _tv_invite as inv
+                    inv.send(email, name, inv.MOVED.get(day, day))
             except Exception as e:
                 log("WEBINAR_INVITE_ERR:", e)
         # the inbound webhook feeds the Sniper workshop flow, so TradeVault signups skip it

@@ -34,6 +34,13 @@ ZOOM_ID, ZOOM_PASS = "830 1601 0465", "577782"
 MOVED = {"2026-11-19": "2026-11-20"}
 # a one-off Zoom meeting for a single night: day -> (link, meeting id, passcode)
 ZOOM_FOR = {"2026-11-20": ("https://us06web.zoom.us/j/82993169055?pwd=hibFHQi5vAjCaDFQDG7IwnsgkaPfmQ.1", "829 9316 9055", "317777")}
+# what the invite says and where it is kept; _tv_accel_invite.py swaps these for the Accelerator webinar
+BLURB = "Jay Bonham breaks down his 3-rule setup (trend, Point of Control, the signal) on real charts, live."
+SIGN = "Jay"
+UID_PREFIX = "tv-webinar-"        # iCalendar UID, one per night
+EVENT_PREFIX = "tvsession"        # Google Calendar event id (letters a-v and digits only)
+INVITE_TABLE = "jb_webinar_invites"
+BREVO_TAG = "tv-webinar-invite"
 
 
 def zoom(day=None):
@@ -94,7 +101,7 @@ def _fold(line):
 
 def description(day=None):
     link, mid, pw = zoom(day)
-    return ("Jay Bonham breaks down his 3-rule setup (trend, Point of Control, the signal) on real charts, live.\n\n"
+    return (BLURB + "\n\n"
             "Join on Zoom: " + link + "\nMeeting ID: " + mid + "\nPasscode: " + pw +
             "\n\nJoin a few minutes early. You may be held in the waiting room for a moment.")
 
@@ -106,7 +113,7 @@ def ics(day, name, email):
     lines = [
         "BEGIN:VCALENDAR", "PRODID:-//The Trade Vault//Webinar//EN", "VERSION:2.0", "CALSCALE:GREGORIAN", "METHOD:REQUEST",
         "BEGIN:VEVENT",
-        "UID:tv-webinar-" + day + "@thetradevault.co",
+        "UID:" + UID_PREFIX + day + "@thetradevault.co",
         "DTSTAMP:" + f(datetime.now(timezone.utc)),
         "DTSTART:" + f(start), "DTEND:" + f(end),
         "SEQUENCE:0", "STATUS:CONFIRMED", "TRANSP:OPAQUE",
@@ -161,7 +168,7 @@ def email_html(day, first):
   </td></tr></table>
   <div style="margin-top:22px;">{btn(ZOOM, "Join on Zoom &rarr;", "#4B9EFF", "#06101F")}{btn(gcal_link(day).replace("&", "&amp;"), "Add to Google Calendar", "#16233A", "#EAF0FA")}</div>
   <p style="margin:8px 0 0;color:#7F8DA3;font-size:13px;line-height:1.6;">On iPhone or Outlook, open the attached invite.ics to add it.</p>
-  <p style="margin:22px 0 0;color:#EAF0FA;font-size:16px;">See you there,<br><b>Jay</b></p>
+  <p style="margin:22px 0 0;color:#EAF0FA;font-size:16px;">See you there,<br><b>{SIGN}</b></p>
 </td></tr>
 <tr><td style="padding:22px 20px 8px;{font}color:#5D6B82;font-size:11px;line-height:1.6;text-align:center;">Trading carries a substantial risk of loss. Educational content only, not financial advice.<br>&copy; 2026 The Trade Vault &middot; <a href="https://thetradevault.co" style="color:#7F8DA3;">thetradevault.co</a></td></tr>
 </table></td></tr></table></body></html>'''
@@ -172,7 +179,7 @@ def _db():
     import psycopg2
     conn = psycopg2.connect(DATABASE_URL, connect_timeout=5)
     cur = conn.cursor()
-    cur.execute("""CREATE TABLE IF NOT EXISTS jb_webinar_invites (
+    cur.execute("""CREATE TABLE IF NOT EXISTS """ + INVITE_TABLE + """ (
         email TEXT NOT NULL, session_day DATE NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         PRIMARY KEY (email, session_day))""")
     return conn, cur
@@ -183,7 +190,7 @@ def already_sent(email, day):
         return False
     try:
         conn, cur = _db()
-        cur.execute("SELECT 1 FROM jb_webinar_invites WHERE email=%s AND session_day=%s", (email, day))
+        cur.execute("SELECT 1 FROM " + INVITE_TABLE + " WHERE email=%s AND session_day=%s", (email, day))
         hit = cur.fetchone() is not None
         conn.commit(); conn.close()
         return hit
@@ -197,7 +204,7 @@ def mark_sent(email, day):
         return
     try:
         conn, cur = _db()
-        cur.execute("INSERT INTO jb_webinar_invites (email, session_day) VALUES (%s,%s) ON CONFLICT DO NOTHING", (email, day))
+        cur.execute("INSERT INTO " + INVITE_TABLE + " (email, session_day) VALUES (%s,%s) ON CONFLICT DO NOTHING", (email, day))
         conn.commit(); conn.close()
     except Exception as e:
         log("TV_INVITE_DB:", e)
@@ -231,7 +238,7 @@ def send(email, name="", day=None, force=False):
         "subject": "Invitation: " + TITLE.split(":")[0] + " · " + when_text(day),
         "htmlContent": email_html(day, first),
         "attachment": [{"name": "invite.ics", "content": base64.b64encode(ics(day, name, email).encode()).decode()}],
-        "tags": ["tv-webinar-invite"],
+        "tags": [BREVO_TAG],
     }
     try:
         c = http.client.HTTPSConnection("api.brevo.com", timeout=10)

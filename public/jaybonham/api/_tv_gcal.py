@@ -68,7 +68,7 @@ def _api(tok, method, path, body=None, headers=None):
 def add_guest(inv, day, email, name=""):
     """Add email as a guest on that night's event (creating the event if needed). Returns (ok, info)."""
     tok = _token()
-    eid = "tvsession" + day.replace("-", "")
+    eid = getattr(inv, "EVENT_PREFIX", "tvsession") + day.replace("-", "")
     start = inv.session_start(day)
     end = start + timedelta(minutes=inv.DURATION_MIN)
     guest = {"email": email}

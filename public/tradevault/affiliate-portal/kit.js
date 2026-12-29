@@ -1,6 +1,6 @@
 /* Affiliate promo kit: graphics slider, ready-made captions and DMs, and the playbook.
    Every caption has the affiliate's own link dropped in. Webinar pieces only show while
-   admin has webinar links switched on. TVKit.render(el, {main, webinar, replay, trial, webOn}) */
+   admin has webinar links switched on. TVKit.render(el, {main, webinar, replay, trial, accel, webOn}); {trial} is the bootcamp link */
 (function () {
   var IMG = '/assets/promo/';
   var DISCLOSE = '\n\n(Affiliate link: I earn a commission if you join. Trading involves risk.)';
@@ -21,16 +21,34 @@
     web3: 'FREE LIVE TRAINING 🔴 Tuesdays, 2PM ET (7PM UK)\n\nFour traders, one free session: Jay Bonham, Tyler Collins, Adam Haase and Andrew Bridges.\n\nYou’ll learn the 3 rules behind every trade (trend, location, trigger), live on real charts, with Q&A at the end.\n\nSave your free seat 👇\n{webinar}\n\n(Educational only, not financial advice.)',
     web4: 'See the software, live 👀\n\nOn Tuesday’s free training (2PM ET / 7PM UK) you’ll see Killshot, Smartshot and Spectrum working on real charts, plus the journal that grades whether you followed your rules.\n\nFree seat here:\n{webinar}\n\n(Educational only, not financial advice.)',
     web5: 'Most traders don’t have a strategy problem. They have a no-rules problem.\n\nTuesday at 2PM ET (7PM UK), Jay Bonham breaks down the 3 rules behind every trade he takes on US30, gold and Bitcoin. Live, free, on Zoom.\n\nSave your seat 👇\n{webinar}\n\n(Educational only, not financial advice.)',
-    trial1: 'Black Friday: The Trade Vault is free for 7 days 🔓 (until Sunday 29th, limited time)\n\nThe second you join you get:\n✅ All 3 scanners (Killshot, Smartshot, Spectrum)\n✅ Live trading sessions with 4 educators, 5 a week\n✅ Every Academy, basic to advanced\n\nNothing to pay today. Signals, Copy Trader and the Journal unlock on day 8 if you stay ($124.99/mo). Cancel in the first 7 days and you’re not charged.\n\nStart here 👇\n{trial}' + DISCLOSE,
-    trial2: 'Want to trade live with Jay Bonham, Tyler Collins, Adam Haase and Andrew Bridges?\n\nFor Black Friday, The Trade Vault opened a 7-day free trial: every educator’s live sessions, all three scanners and every Academy, free for a week. It closes Sunday 29th.\n\nTry it free 👇\n{trial}\n\nThen $124.99/mo. Cancel in the first 7 days and you won’t be charged.' + DISCLOSE,
+    bc1: 'Start 2027 with one strategy, not fifty.\n\nJay Bonham is teaching Slingshot, the setup he trades on gold, live from 4 to 11 January. The bootcamp is free, and you get the whole Trade Vault while it runs: live sessions with all 4 educators, the 3 scanners and every Academy.\n\nGrab a free spot 👇\n{trial}\n\nFree until 11 January, then $124.99/mo for Elite unless you cancel.' + DISCLOSE,
+    bc2: 'This is a full Slingshot trade on gold: entry, stop and target, straight off Jay Bonham’s chart.\n\nHe’s teaching the whole strategy live in a free Gold Bootcamp, 4 to 11 January.\n\nJoin free 👇\n{trial}\n\nYou also get The Trade Vault free until 11 January, then $124.99/mo unless you cancel.' + DISCLOSE,
+    bc3: 'One setup. Eight days. Live.\n\nThe free Slingshot Gold Bootcamp with Jay Bonham runs 4 to 11 January: what Slingshot is, reading gold’s direction, the entry, stops and targets, then trading it live.\n\nSave your spot 👇\n{trial}\n\nFree until 11 January, then $124.99/mo for Elite unless you cancel.' + DISCLOSE,
+    bc4: 'Fifty strategies. Ten indicators. Still guessing?\n\nStart 2027 with one clear plan for gold. Jay Bonham teaches Slingshot live in the free Gold Bootcamp, 4 to 11 January.\n\n{trial}\n\nFree until 11 January, then $124.99/mo unless you cancel.' + DISCLOSE,
+    bc5: 'Free until 11 January 🔓\n\nJoin the free Gold Bootcamp with Jay Bonham and you get the whole Trade Vault straight away: live sessions with Jay, Tyler, Andrew and Adam, Killshot, Smartshot and Spectrum, and every Academy.\n\nThe earlier you join, the more free days you get. $0 today, then $124.99/mo from 11 January unless you cancel.\n\n{trial}' + DISCLOSE,
+    ac1: 'FREE LIVE TRAINING 🔴 Wednesday 30 December, 7PM ET (midnight UK)\n\nJay Bonham and Tyler Collins are going live with the one-strategy plan for 2027: why most traders stay stuck at break-even, and how to fix it, on real charts. Live Q&A at the end.\n\nSave your free seat 👇\n{accel}\n\n(Educational only, not financial advice.)',
+    ac2: 'You don’t need another indicator. You don’t need another strategy.\n\nYou need one plan, and someone looking at your trades.\n\nFree live training with Jay Bonham and Tyler Collins, Wednesday 30 December at 7PM ET (midnight UK).\n\n{accel}\n\n(Educational only, not financial advice.)',
+    ac3: 'Stuck at break-even? 👀\n\nOn Wednesday (30 Dec, 7PM ET / midnight UK) Jay Bonham and Tyler Collins break down the two habits that keep traders flat, and the one-strategy plan for 2027. Free, live on Zoom.\n\nGrab a seat 👇\n{accel}\n\n(Educational only, not financial advice.)',
     web2: 'What you’ll see on the free webinar:\n\n01 — 4 educators and how they run their live sessions\n02 — Killshot, Smartshot and Spectrum\n03 — The journal that tracks your rules\n04 — Signals & Copy Trader, plus live Q&A\n\nFree seat here:\n{webinar}'
   };
 
   var GRAPHICS = [
-    { f: '23-trial-7-days-free', t: 'Free trial: 7 days free', k: 'post', cap: 'trial1', trial: true },
-    { f: '25-trial-four-pros', t: 'Free trial: 4 pros', k: 'post', cap: 'trial2', trial: true },
-    { f: '24-story-trial-7-days-free', t: 'Story: free trial', k: 'story', trial: true },
-    { f: '26-story-trial-four-pros', t: 'Story: free trial, 4 pros', k: 'story', trial: true },
+    { f: 'bootcamp-one-strategy-feed', t: 'Bootcamp: one strategy for 2027', k: 'post', cap: 'bc1', trial: true },
+    { f: 'bootcamp-whole-strategy-feed', t: 'Bootcamp: the whole strategy', k: 'post', cap: 'bc2', trial: true },
+    { f: 'bootcamp-eight-days-feed', t: 'Bootcamp: eight days, live', k: 'post', cap: 'bc3', trial: true },
+    { f: 'bootcamp-one-setup-feed', t: 'Bootcamp: one setup', k: 'post', cap: 'bc4', trial: true },
+    { f: 'bootcamp-free-until-11th-feed', t: 'Bootcamp: free until 11 Jan', k: 'post', cap: 'bc5', trial: true },
+    { f: 'bootcamp-one-strategy-story', t: 'Story: bootcamp, one strategy', k: 'story', trial: true },
+    { f: 'bootcamp-whole-strategy-story', t: 'Story: bootcamp, the strategy', k: 'story', trial: true },
+    { f: 'bootcamp-eight-days-story', t: 'Story: bootcamp, eight days', k: 'story', trial: true },
+    { f: 'bootcamp-one-setup-story', t: 'Story: bootcamp, one setup', k: 'story', trial: true },
+    { f: 'bootcamp-free-until-11th-story', t: 'Story: bootcamp, free until 11 Jan', k: 'story', trial: true },
+    { f: 'accel-one-strategy-feed', t: 'Jay & Ty live: one strategy', k: 'post', cap: 'ac1', accel: true },
+    { f: 'accel-looking-at-trades-feed', t: 'Jay & Ty live: your trades', k: 'post', cap: 'ac2', accel: true },
+    { f: 'accel-break-even-feed', t: 'Jay & Ty live: break-even', k: 'post', cap: 'ac3', accel: true },
+    { f: 'accel-one-strategy-story', t: 'Story: Jay & Ty, one strategy', k: 'story', accel: true },
+    { f: 'accel-looking-at-trades-story', t: 'Story: Jay & Ty, your trades', k: 'story', accel: true },
+    { f: 'accel-break-even-story', t: 'Story: Jay & Ty, break-even', k: 'story', accel: true },
     { f: '01-trade-with-rules', t: 'Trade with rules', k: 'post', cap: 'rules' },
     { f: '02-four-educators', t: 'Four educators', k: 'post', cap: 'educators' },
     { f: '03-stop-trading-alone', t: 'Stop trading alone', k: 'post', cap: 'alone' },
@@ -56,10 +74,12 @@
   ];
 
   var DMS = [
-    { t: 'Free trial: when someone asks', s: 'The Trade Vault has a Black Friday 7-day free trial on until Sunday 29th. You get all 3 scanners, the live sessions with all 4 educators and every Academy straight away, nothing to pay today. Signals, Copy Trader and the Journal unlock on day 8 if you stay. Here’s my link: {trial}', trial: true },
-    { t: 'Free trial: group / chat post', s: '🔓 Black Friday: The Trade Vault is free for 7 days, this week only (ends Sunday 29th). Scanners, live sessions with 4 educators and every Academy, open the second you join. Cancel in the first 7 days and you’re not charged. Start here: {trial}', trial: true },
-    { t: 'Free trial: nudge on day 5–6', s: 'Hey, how are you finding the Vault so far? If you’ve not been on a live session yet, jump on one before your trial ends. Your membership starts on day 8 and that’s when signals, Copy Trader and the Journal unlock.', trial: true },
-    { t: 'Ready to start now: code FastVault', s: 'If you’d rather skip the trial and get everything from day one (signals, Copy Trader and the Journal included), join Elite through my link and use code FastVault at checkout: {link}', trial: true },
+    { t: 'Bootcamp: when someone asks', s: 'Jay Bonham is running a free Gold Bootcamp, live 4 to 11 January. He teaches Slingshot, the setup he trades on gold, step by step. When you join you also get the whole Trade Vault free until the 11th (live sessions, the scanners, every Academy), then it’s $124.99/mo unless you cancel. Here’s my link: {trial}', trial: true },
+    { t: 'Bootcamp: group / chat post', s: '🔓 Free Gold Bootcamp with Jay Bonham, live 4 to 11 January. Learn one strategy (Slingshot) properly, and get The Trade Vault free until the 11th while you do it. The earlier you join, the more free days. Cancel before the 11th and you pay nothing: {trial}', trial: true },
+    { t: 'Bootcamp: they’re worried about the card', s: 'It asks for a card so your access can carry on after the 11th if you want it, but nothing is charged until 11 January. If it’s not for you, cancel before then and you pay nothing.', trial: true },
+    { t: 'Bootcamp: nudge before 11 Jan', s: 'Hey, how’s the bootcamp going? If you’ve not jumped on one of the live sessions yet, do it before the 11th. That’s when your free access ends and Elite starts, unless you cancel.', trial: true },
+    { t: 'Jay & Ty training: invite', s: 'Jay Bonham and Tyler Collins are doing a free live training on Wednesday (30 Dec) at 7PM ET, midnight UK: why most traders stay stuck at break-even, and the one-strategy plan for 2027. Worth it if you’ve been trading a while and feel stuck. Free seat here: {accel}', accel: true },
+    { t: 'Jay & Ty training: day-of reminder', s: 'Reminder: Jay and Ty go live tonight at 7PM ET (midnight UK). If you haven’t got a seat yet it takes 10 seconds: {accel}', accel: true },
     { t: 'When someone asks what you use', s: 'I use The Trade Vault. Live educators, 3 scanners and a journal that tracks whether I followed my rules. Here’s my link if you want a look: {link}' },
     { t: 'They’re interested but unsure', s: 'No pressure at all. Tools starts at $49.99/month if you just want the scanners, and you can upgrade any time. Happy to answer anything about how I use it.' },
     { t: 'Follow-up a few days later', s: 'Hey, did you get a chance to look at The Trade Vault? If you’ve got questions about the scanners or the live sessions, ask away. Link again: {link}' },
@@ -73,7 +93,8 @@
     'Learning to trade live with 4 educators ↓',
     'Scanners + live sessions + a journal that keeps me honest 👇',
     '🔴 Free live webinar: see inside The Trade Vault ↓',
-    '🔓 Try The Trade Vault free for 7 days ↓'
+    '🔓 Free Gold Bootcamp with Jay, 4–11 Jan ↓',
+    '🔴 Free live training with Jay & Ty, Wed 30 Dec ↓'
   ];
 
   var STEPS = [
@@ -93,7 +114,7 @@
   ];
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function fill(s, L) { return s.replace(/\{trial\}/g, L.trial || L.main).replace(/\{link\}/g, L.main).replace(/\{webinar\}/g, L.webinar).replace(/\{replay\}/g, L.replay); }
+  function fill(s, L) { return s.replace(/\{accel\}/g, L.accel || L.main).replace(/\{trial\}/g, L.trial || L.main).replace(/\{link\}/g, L.main).replace(/\{webinar\}/g, L.webinar).replace(/\{replay\}/g, L.replay); }
   function copyBtn(text, label, cls) {
     var b = el('button', cls || 'btn-g btn-sm', label); b.type = 'button';
     b.addEventListener('click', function () {
@@ -124,13 +145,13 @@
 
     // graphics slider
     var gs = sec('Graphics', 'Tap to download');
-    var chips = el('div', 'kitchips'), filters = [['all', 'All'], ['trial', 'Free trial'], ['post', 'Posts'], ['story', 'Stories']];
+    var chips = el('div', 'kitchips'), filters = [['all', 'All'], ['trial', 'Free bootcamp'], ['accel', 'Jay & Ty live'], ['post', 'Posts'], ['story', 'Stories']];
     if (web) filters.push(['webinar', 'Webinar']);
     var track = el('div', 'kittrack'), cur = 'all';
     var list = GRAPHICS.filter(function (g) { return (g.k !== 'webinar' && !g.web) || web; });
     function draw() {
       track.innerHTML = '';
-      list.filter(function (g) { return cur === 'all' || (cur === 'trial' ? g.trial : g.k === cur) || (cur === 'webinar' && g.web); }).forEach(function (g) {
+      list.filter(function (g) { return cur === 'all' || (cur === 'trial' ? g.trial : cur === 'accel' ? g.accel : g.k === cur) || (cur === 'webinar' && g.web); }).forEach(function (g) {
         var card = el('figure', 'kitslide' + (g.k === 'story' ? ' story' : ''));
         var a = el('a'); a.href = IMG + g.f + '.jpg'; a.target = '_blank'; a.rel = 'noopener';
         var img = el('img'); img.src = IMG + 'thumb/' + g.f + '.jpg'; img.alt = g.t; img.loading = 'lazy'; a.appendChild(img); card.appendChild(a);
