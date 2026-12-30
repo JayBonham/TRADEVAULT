@@ -80,6 +80,11 @@ button,input{font:inherit;color:inherit}
 .host b{display:block;font-weight:600;font-size:16px;line-height:1.2}
 .host span{font-family:var(--m);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 
+/* $0-today reassurance above the join button */
+.zero{list-style:none;display:grid;gap:8px;margin:18px 0 4px;padding:14px 16px;border-radius:12px;border:1px solid rgba(79,224,160,.35);background:rgba(79,224,160,.06)}
+.zero li{position:relative;padding-left:26px;font-size:14.5px;line-height:1.45;color:var(--dim)}
+.zero li b{color:#fff}
+.zero li::before{content:"✓";position:absolute;left:0;top:1px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;background:#4FE0A0;color:#050A14}
 /* form card */
 .join{position:relative;border-radius:20px;padding:26px;background:linear-gradient(180deg,rgba(16,32,62,.88),rgba(8,14,28,.94));border:1px solid rgba(75,158,255,.3);box-shadow:0 0 0 1px rgba(0,0,0,.4),0 40px 90px rgba(0,0,0,.55),0 0 80px rgba(75,158,255,.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .join::before{content:"";position:absolute;left:24px;right:24px;top:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--au2),transparent)}
@@ -333,6 +338,11 @@ footer a{margin:0 10px}
           <div><b data-m>--</b><span>MIN</span></div>
           <div><b data-s>--</b><span>SEC</span></div>
         </div>
+        <ul class="zero">
+          <li><b>$0 today.</b> Nothing is charged when you join.</li>
+          <li><b>Your card just holds your spot.</b> Cancel before 11 Jan and you’re never charged.</li>
+          <li><b>Secure checkout by Whop.</b> It shows as Sniper Academy, Jay’s company.</li>
+        </ul>
         <div class="f">
           <a class="btn" id="regBtn" data-buy href="https://whop.com/checkout/plan_HKkUWJXuBJMqd/">Start free <span aria-hidden="true">→</span></a>
           <p class="fine">Free until 11 January, then $124.99/month for Trade Vault Elite unless you cancel. Cancel any time before your first charge and you pay nothing.</p>
