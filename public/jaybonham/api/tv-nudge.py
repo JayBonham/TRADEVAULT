@@ -4,6 +4,7 @@ GET (Vercel cron, hourly; or an admin token)   ?dry=1 lists who would get what w
   Stage 1: 24h after purchase      "your access is waiting on you"
   Stage 2: 48h after purchase      "still need your TradingView username"
   Stage 3: free-trial members only, 4 days in ("3 days left on your trial")
+Bootcamp members (tv-bootcamp-jan27, free until 11 Jan) get bootcamp wording instead of the 7-day trial copy.
 Each stage once per member (tv_setup_nudges), at least 20h apart, only for purchases in the last 21 days.
 Before sending, the GHL contact is read live: anyone with tv-setup-complete / tv-setup-trial, tv-hidden, or no
 tradevault-purchased tag is skipped. Each send tags the contact tv-setup-nudge-<n> (visible on the members board).
@@ -30,6 +31,8 @@ STAGES = ((1, 24 * H, False), (2, 48 * H, False), (3, 96 * H, True))  # (stage, 
 MAX_AGE = 21 * 86400
 GAP = 20 * H
 PER_RUN = 40
+BOOT_TAG = "tv-bootcamp-jan27"  # free bootcamp trials: free until 11 Jan, not a 7-day trial
+BOOT_START, BOOT_END = datetime.date(2027, 1, 4), datetime.date(2027, 1, 11)
 
 TABLE = """CREATE TABLE IF NOT EXISTS tv_setup_nudges (
     contact_id TEXT NOT NULL, stage INT NOT NULL, email TEXT, sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -54,10 +57,19 @@ def _ghl(method, path, body=None):
 
 
 # ── email ────────────────────────────────────────────────────────────────────
-def _html(first, link, trial, stage, days_left):
+def _html(first, link, trial, stage, days_left, boot=False):
     font = "font-family:Inter,Helvetica,Arial,sans-serif;"
     hi = ("Hey " + first + ",") if first else "Hey,"
-    if trial and stage == 3:
+    if boot and stage == 3:
+        kicker, h1 = _boot_when(days_left), "Your scanners still aren't switched on"
+        lead = ("%s you're in the free Slingshot Gold Bootcamp, but we still can't give you your access, because your "
+                "setup page isn't filled in yet. Do it now so Killshot, Smartshot and Spectrum are on your charts "
+                "for the sessions." % hi)
+    elif boot:
+        kicker, h1 = "You're in the free Gold Bootcamp", "Your access is waiting on you"
+        lead = ("%s you've got free Elite access for the Slingshot Gold Bootcamp (4 to 11 Jan), but we can't switch "
+                "it on until you fill in your setup page. Nothing is charged before 11 Jan." % hi)
+    elif trial and stage == 3:
         kicker, h1 = "%d days left on your free trial" % days_left, "Your scanners still aren't switched on"
         lead = ("%s you're %d days into your free Elite trial, but we still can't give you your access, because your "
                 "setup page isn't filled in yet. Don't let the trial run out before you've used it." % (hi, 7 - days_left))
@@ -96,8 +108,19 @@ def _html(first, link, trial, stage, days_left):
 </table></td></tr></table></body></html>'''
 
 
-def _subject(first, trial, stage, days_left):
+def _boot_when(days_left):
+    """Kicker for a bootcamp member: before 4 Jan the start date, after it the days left until 11 Jan."""
+    if datetime.datetime.now(datetime.timezone.utc).date() < BOOT_START:
+        return "The bootcamp starts Monday 4 Jan"
+    return "%d day%s left of your free bootcamp" % (days_left, "" if days_left == 1 else "s")
+
+
+def _subject(first, trial, stage, days_left, boot=False):
     f = (first + ", ") if first else ""
+    if boot and stage == 3:
+        return f + "your bootcamp scanners aren't on yet"
+    if boot:
+        return f + "you're in the Gold Bootcamp, finish your setup"
     if trial and stage == 3:
         return "%d days left on your trial (your scanners aren't on yet)" % days_left
     if trial:
@@ -169,14 +192,18 @@ def run(dry):
         to = ct.get("email") or email
         name = (ct.get("firstName") or ct.get("contactName") or "").strip()
         first = name.split(" ")[0].title()[:40] if name else ""
-        days_left = max(1, 7 - int(age // 86400))
+        boot = trial and BOOT_TAG in tags
+        if boot:
+            days_left = max(1, (BOOT_END - now.date()).days)
+        else:
+            days_left = max(1, 7 - int(age // 86400))
         link = "https://thetradevault.co/setup?c=" + cid
-        item = {"email": to, "stage": stage, "trial": trial, "hours": int(age // 3600)}
+        item = {"email": to, "stage": stage, "trial": trial, "boot": boot, "hours": int(age // 3600)}
         if dry:
-            item["subject"] = _subject(first, trial, stage, days_left)
+            item["subject"] = _subject(first, trial, stage, days_left, boot)
             out.append(item)
             continue
-        ok, why = _send(to, name, _subject(first, trial, stage, days_left), _html(first, link, trial, stage, days_left))
+        ok, why = _send(to, name, _subject(first, trial, stage, days_left, boot), _html(first, link, trial, stage, days_left, boot))
         item["result"] = why
         out.append(item)
         if ok:
