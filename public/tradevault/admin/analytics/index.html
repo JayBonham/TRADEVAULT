@@ -748,6 +748,7 @@ td .tiers i{width:7px;height:7px;border-radius:2px;display:inline-block}
       rev: function (c) { return card(c, 'rev', 'Revenue by ' + gran, 'Net of refunds · ' + w.label, '<div class="big">' + usd(S.net) + '<small>' + (S.refunds ? usd(S.refunds) + ' refunded' : 'no refunds') + '</small></div>', true); },
       mix: function (c) { return card(c, 'mix', 'Members by tier', int(mem.length) + ' live memberships · as of ' + asOf, ''); },
       src: function (c) { return card(c, 'src', 'Where sales come from', 'Each customer counted by how they arrived · ' + w.label, '<div class="big" id="srcBig"></div>'); },
+      boot: function (c) { return card(c, 'boot', 'Gold Bootcamp signups', 'Free Slingshot Gold Bootcamp (4–11 Jan) · all signups since launch · live from Whop', ''); },
       trial: function (c) { return card(c, 'trial', 'Free trials', 'Black Friday 7-day Elite trial · live from Whop', ''); },
       game: function (c) { return card(c, 'game', 'Chart game · Spot the Setup', 'thetradevault.co/spot: visits → plays → all 5 charts → pass claimed → joined · ' + w.label, ''); },
       tbl: function (c) { return card(c, 'tbl', 'Tier breakdown', 'Revenue, new members and cancellations are for the ' + w.label + '; members and MRR are as of ' + asOf, ''); },
@@ -770,7 +771,7 @@ td .tiers i{width:7px;height:7px;border-radius:2px;display:inline-block}
       (lay.length ? '<div class="grid">' + lay.map(function (x) { return CARD[x[0]](x[1]); }).join('') + '</div>' : '') +
       (tab === 'overview' || tab === 'members' || tab === 'revenue' ? footHTML : '') +
       '<div class="pool" aria-hidden="true"><div class="grid">' + Object.keys(CARD).filter(function (k) { return !used[k]; }).map(function (k) { return CARD[k]('c12'); }).join('') + '</div></div>';
-    renderTrial();
+    renderTrial(); renderBoot();
     renderGame();
     renderHeads();
 
@@ -1067,13 +1068,65 @@ td .tiers i{width:7px;height:7px;border-radius:2px;display:inline-block}
       '<div class="tr-note">' + (ADS.capi ? 'Meta Conversions API is on: ' + int(ADS.meta_sent || 0) + ' trial' + (ADS.meta_sent === 1 ? '' : 's') + ' sent to Meta (all time), so Ads Manager can credit them to the right ad.' : 'Meta Conversions API is off: add META_CAPI_TOKEN in Vercel.') +
         (ADS.remaining ? ' Catching up older signups…' : '') + '</div>';
   }
+
+  /* ---------- Gold Bootcamp: every signup since launch, regardless of the date range (api/tv-ads, bootcamp plan) ---------- */
+  function renderBoot() {
+    var el = $('boot'); if (!el) return;
+    if (!ADS) { el.innerHTML = '<div class="sub">Loading bootcamp signups…</div>'; return; }
+    if (ADS.error) { el.innerHTML = '<div class="sub">Could not load: ' + esc(ADS.error) + '</div>'; return; }
+    var R = (ADS.rows || []).filter(function (r) { return r.bootcamp; });
+    var now = Date.now(), PRICE = 124.99;
+    var out = R.filter(function (r) { return r.cancelling; }).length, stay = R.length - out;
+    var today0 = new Date(); today0.setHours(0, 0, 0, 0);
+    var todayN = R.filter(function (r) { return r.started * 1000 >= today0.getTime(); }).length;
+    var tile = function (l, v, h) { return '<div><div class="l">' + l + '</div><div class="v num">' + v + '</div><div class="h">' + h + '</div></div>'; };
+    var pct = function (n, d) { return d ? Math.round(n / d * 100) + '%' : '—'; };
+    var cnt = {}; TSRC.forEach(function (t) { cnt[t[0]] = 0; }); R.forEach(function (r) { cnt[srcKey(r)]++; });
+    var srcs = TSRC.filter(function (t) { return cnt[t[0]] > 0 || t[0] === 'meta' || t[0] === 'affiliate'; });
+    var affs = {}; R.forEach(function (r) { if (srcKey(r) === 'affiliate') { var k = r.aff || '?'; affs[k] = (affs[k] || 0) + 1; } });
+    var ads = {}; R.forEach(function (r) { if (srcKey(r) === 'meta') { var k = r.ad || '(no ad id)'; ads[k] = (ads[k] || 0) + 1; } });
+    var list = function (o) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }); };
+    // signups per day since the first one
+    var first = R.reduce(function (m, r) { return Math.min(m, r.started * 1000); }, now), days = [];
+    for (var d = new Date(first); d.setHours(0, 0, 0, 0) <= now; d = new Date(d.getTime() + DAY + 3600000)) {
+      var a = d.getTime(), b = a + DAY, c = {}, n = 0;
+      R.forEach(function (r) { var t = r.started * 1000; if (t >= a && t < b) { var k = srcKey(r); c[k] = (c[k] || 0) + 1; n++; } });
+      days.push({ a: a, n: n, c: c, tick: new Date(a).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) });
+      if (days.length > 40) break;
+    }
+    var maxN = Math.max.apply(null, days.map(function (x) { return x.n; }).concat([1]));
+    el.innerHTML =
+      '<div class="tr-k">' +
+        tile('Total signups', int(R.length), int(todayN) + ' today') +
+        tile('From Meta ads', int(cnt.meta), pct(cnt.meta, R.length) + ' of signups') +
+        tile('From affiliates', int(cnt.affiliate), pct(cnt.affiliate, R.length) + ' of signups') +
+        tile('Opted out already', int(out), pct(out, R.length) + ' cancelled before 11 Jan') +
+        tile('11 Jan if they stay', usd(stay * PRICE), '≈ ' + usd(Math.round(stay * 0.5) * PRICE) + ' at 50% · ' + int(stay) + ' still on') +
+      '</div>' +
+      (R.length ? '' : '<div class="tr-note" style="margin:-4px 0 12px">No bootcamp signups yet.</div>') +
+      '<div class="tr-two">' +
+        '<div><h3>Where signups came from</h3><div class="mix"><div class="mix-bar">' +
+          srcs.map(function (t) { return cnt[t[0]] ? '<i style="flex-grow:' + cnt[t[0]] + ';background:' + t[2] + '"></i>' : ''; }).join('') + '</div><div>' +
+          srcs.map(function (t) { return '<div class="mix-row"><i style="background:' + t[2] + '"></i><b>' + t[1] + '</b><span class="n num">' + int(cnt[t[0]]) + '</span>' +
+            '<div class="d"><span>' + esc(t[0] === 'affiliate' ? list(affs).map(function (k) { return k + ' ' + affs[k]; }).join(' · ') : t[0] === 'meta' ? list(ads).map(function (k) { return 'ad ' + k + ': ' + ads[k]; }).join(' · ') : t[0] === 'direct' ? 'no ad or affiliate link: Jay\'s own posts, DMs, lives' : '') + '</span><span>' + pct(cnt[t[0]], R.length) + '</span></div></div>'; }).join('') +
+        '</div></div></div>' +
+        '<div><h3>Signups by day</h3><div class="tr-days">' +
+          days.map(function (x) {
+            var tip = x.tick + ': ' + x.n + (x.n ? ' (' + TSRC.filter(function (t) { return x.c[t[0]]; }).map(function (t) { return x.c[t[0]] + ' ' + t[1].toLowerCase(); }).join(', ') + ')' : '');
+            return '<div class="col" title="' + esc(tip) + '"><span class="n">' + (x.n || '') + '</span><div class="stk">' +
+              TSRC.filter(function (t) { return x.c[t[0]]; }).map(function (t) { return '<i style="height:' + Math.max(3, x.c[t[0]] / maxN * 80) + 'px;background:' + t[2] + '"></i>'; }).join('') +
+              '</div><span class="d">' + esc(x.tick) + '</span></div>';
+          }).join('') + '</div></div>' +
+      '</div>' +
+      '<div class="tr-note">Everyone who started the bootcamp free trial (card up front, first charge 11 Jan). Ignores the date range at the top. "Meta ads" means they clicked an ad before signing up (the ad id matches Ads Manager\'s Ad ID). Meta\'s own count is usually lower because it can\'t match everyone.</div>';
+  }
   /* ---------- tabs ---------- */
   var TABS = ['overview', 'revenue', 'members', 'leads'];
   var LAYOUT = {
-    overview: [['rev', 'c8'], ['mix', 'c4']],
+    overview: [['boot', 'c12'], ['rev', 'c8'], ['mix', 'c4']],
     revenue: [['rev', 'c12'], ['upc', 'c7'], ['risk', 'c5'], ['feed', 'c7'], ['codes', 'c5']],
     members: [['act', 'c8'], ['mix', 'c4'], ['upg', 'c7'], ['flow', 'c5'], ['tbl', 'c12'], ['why', 'c12']],
-    leads: [['src', 'c12'], ['trial', 'c12'], ['game', 'c12']]
+    leads: [['boot', 'c12'], ['src', 'c12'], ['trial', 'c12'], ['game', 'c12']]
   };
   var HEAD = null, tab = 'overview';
   try { var h0 = (location.hash || '').slice(1), t0 = localStorage.getItem('tv_an_tab'); tab = TABS.indexOf(h0) >= 0 ? h0 : TABS.indexOf(t0) >= 0 ? t0 : 'overview'; } catch (e) {}
@@ -1218,10 +1271,10 @@ td .tiers i{width:7px;height:7px;border-radius:2px;display:inline-block}
     fetch('https://jaybonham.com/api/tv-ads', { headers: { 'Authorization': 'Bearer ' + token, 'X-Analytics-Pass': pass } })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Bad response (' + r.status + ')' }; }); })
       .then(function (d) {
-        ADS = d.ok ? d : { error: d.error || 'unknown error' }; renderTrial(); renderHeads();
+        ADS = d.ok ? d : { error: d.error || 'unknown error' }; renderTrial(); renderBoot(); renderHeads();
         if (d.ok && d.remaining && ++adsTries < 12) setTimeout(loadAds, 500);
       })
-      .catch(function (e) { ADS = { error: e.message || 'network error' }; renderTrial(); });
+      .catch(function (e) { ADS = { error: e.message || 'network error' }; renderTrial(); renderBoot(); });
   }
 
   /* ---------- load ---------- */

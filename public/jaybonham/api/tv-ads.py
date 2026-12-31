@@ -56,6 +56,7 @@ def _ts(v):
 def trial_members():
     import _tv_whop as W
     import _jb_admin
+    import _tv_bootcamp
     out, after = [], ""
     for _ in range(5):
         page = W.whop("GET", "/api/v1/memberships?account_id=%s&statuses=trialing&first=100%s"
@@ -64,11 +65,14 @@ def trial_members():
             if str(m.get("status") or "") != "trialing":
                 continue
             email, name, _ = _jb_admin._who(m)
+            plan = m.get("plan") if isinstance(m.get("plan"), dict) else {}
+            mmeta = m.get("metadata") if isinstance(m.get("metadata"), dict) else {}
+            boot = bool(mmeta.get("tv_bootcamp")) or _tv_bootcamp.is_plan(plan.get("id") or m.get("plan_id"))
             if email:
                 out.append({"id": str(m.get("id") or ""), "email": email, "name": name,
                             "started": _ts(m.get("created_at")),
                             "ends": _ts(m.get("renewal_period_end") or m.get("current_period_end")),
-                            "cancelling": bool(m.get("cancel_at_period_end")),
+                            "cancelling": bool(m.get("cancel_at_period_end")), "bootcamp": boot,
                             "meta": m.get("metadata") if isinstance(m.get("metadata"), dict) else {}})
         info = page.get("page_info") or {}
         after = info.get("end_cursor") or ""
@@ -159,7 +163,7 @@ class handler(BaseHTTPRequestHandler):
                 continue
             t = live.get(email, {})
             rows.append({"started": t.get("started") or (s[5].timestamp() if s and s[5] else 0),
-                         "ends": t.get("ends") or 0, "cancelling": bool(t.get("cancelling")),
+                         "ends": t.get("ends") or 0, "cancelling": bool(t.get("cancelling")), "bootcamp": bool(t.get("bootcamp")),
                          "status": "in trial" if t else "ended / converted",
                          "src": (s[2] if s else "") or ("affiliate" if email in aff_of else ""),
                          "aff": aff_of.get(email, ""), "ad": (s[3] if s else "") or "",
