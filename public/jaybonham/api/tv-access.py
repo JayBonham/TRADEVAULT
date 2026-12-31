@@ -33,6 +33,22 @@ _spec = importlib.util.spec_from_file_location("tv_members_mod", os.path.join(os
 M = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(M)
 
+# GHL rate-limits contact searches (429). The members board and this audit share the limit, so wait and retry.
+_ghl_raw = M._ghl
+
+
+def _ghl_retry(method, path, body=None):
+    for wait in (0, 2, 4, 8, 12):
+        if wait:
+            time.sleep(wait)
+        status, data, raw = _ghl_raw(method, path, body)
+        if status != 429:
+            break
+    return status, data, raw
+
+
+M._ghl = _ghl_retry
+
 LIVE = ("active", "trialing", "past_due")
 _cache = {"at": 0, "data": None}
 

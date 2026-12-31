@@ -184,7 +184,11 @@ td .e{color:var(--tx-mute);font-size:12.5px;word-break:break-all}
     $('loading').hidden = false; $('app').hidden = true;
     $('loading').textContent = 'Checking every member against Whop… this takes up to a minute.';
     api('GET', null, fresh ? '?fresh=1' : '').then(function (j) { data = j; render(); })
-      .catch(function (e) { if (e.message !== 'auth') $('loading').textContent = 'Could not run the audit: ' + e.message; });
+      .catch(function (e) {
+        if (e.message === 'auth') return;
+        if (/429|Too Many/.test(e.message) && (load.tries = (load.tries || 0) + 1) < 5) { $('loading').textContent = 'GHL is busy (too many requests). Trying again in 20 seconds…'; setTimeout(function () { load(fresh); }, 20000); return; }
+        $('loading').textContent = 'Could not run the audit: ' + e.message;
+      });
   }
 
   function render() {
