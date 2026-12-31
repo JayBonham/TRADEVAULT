@@ -73,6 +73,10 @@
       "maxDuration": 60,
       "excludeFiles": "{assets,academy,admin,affiliate,apply,beforeyougo,book,booked,free-download,join,privacy,risk,schedule-call,terms,workshop}/**"
     },
+    "api/tv-access.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{assets,academy,admin,affiliate,apply,beforeyougo,book,booked,free-download,join,privacy,risk,schedule-call,terms,workshop}/**"
+    },
     "api/tv-members.py": {
       "maxDuration": 30,
       "excludeFiles": "{assets,academy,admin,affiliate,apply,beforeyougo,book,booked,free-download,join,privacy,risk,schedule-call,terms,workshop}/**"
@@ -166,6 +170,10 @@
     }
   ],
   "crons": [
+    {
+      "path": "/api/tv-access?cron=1",
+      "schedule": "0 7 * * *"
+    },
     {
       "path": "/api/tv-aff?action=free_months",
       "schedule": "0 */4 * * *"

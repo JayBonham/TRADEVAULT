@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Access audit — The Trade Vault Admin</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="icon" href="/assets/tv-icon.png">
+<style>
+:root{
+  --g0:#050A14; --g1:#08111F; --g2:#0E1A2E; --g3:#13223A; --card:#0B1424;
+  --hair:rgba(255,255,255,.08); --hair-2:rgba(255,255,255,.14);
+  --tx:#EAF0FA; --tx-dim:#B3C0D4; --tx-mute:#7F8DA3;
+  --acc:#4B9EFF; --acc-rgb:75,158,255; --cy:#58E9FF;
+  --ok:#7BE0B0; --ok-rgb:123,224,176; --warn:#F5B85C; --warn-rgb:245,184,92; --bad:#FF8F8F; --bad-rgb:255,143,143;
+  --jay:#4B9EFF; --alex:#9085e9;
+  --ease:cubic-bezier(.22,1,.36,1);
+  --display:'Instrument Sans',system-ui,sans-serif; --body:'Inter',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--g0)}
+body{background:var(--g0);color:var(--tx);font-family:var(--body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100dvh}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(900px 600px at 10% 0%,rgba(28,72,170,.24),transparent 70%),radial-gradient(800px 600px at 95% 60%,rgba(75,158,255,.07),transparent 70%),var(--g0)}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+@keyframes pulse{50%{opacity:.35}}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.mono{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--tx-mute)}
+.W{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.num{font-variant-numeric:tabular-nums}
+
+/* nav (same as the other admin pages) */
+.nav{padding-top:12px;padding-bottom:12px;position:sticky;top:0;z-index:20}
+.nav-in{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 12px 10px 18px;border-radius:18px;background:rgba(8,17,31,.78);border:1px solid var(--hair-2);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.brand{display:flex;align-items:center;gap:10px;flex:none}
+.brand img:first-child{width:26px;height:26px}
+.brand img+img{height:13px;width:auto}
+.brand .sep{width:1px;height:18px;background:var(--hair-2);margin:0 4px}
+.nav-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.ghost{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--hair-2);font-size:13.5px;font-weight:500;cursor:pointer;transition:background .2s}
+.ghost:hover{background:rgba(255,255,255,.08)}
+.ghost.on{background:rgba(var(--acc-rgb),.14);border-color:rgba(var(--acc-rgb),.45);color:#fff}
+.badge:not([hidden]){position:absolute;top:-8px;right:-8px;display:flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:#FF4D5E;color:#fff;font-weight:700;font-size:11.5px;line-height:1;border:2px solid var(--g0);box-shadow:0 0 14px rgba(255,77,94,.6)}
+@media(max-width:760px){.nav{position:static}.nav-in{flex-direction:column;align-items:flex-start}.nav-r{justify-content:flex-start}.hide-s{display:none}}
+
+main{padding-bottom:max(56px,env(safe-area-inset-bottom,0px));max-width:1240px;margin:0 auto}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;padding:22px 2px 20px}
+h1{font-family:var(--display);font-size:clamp(30px,4vw,42px);letter-spacing:-.03em;line-height:1.05;margin-top:6px}
+.views{display:inline-flex;padding:4px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--hair-2)}
+.views button{display:inline-flex;align-items:center;gap:9px;padding:9px 16px;border:0;border-radius:10px;background:none;cursor:pointer;font-size:14px;font-weight:600;color:var(--tx-dim)}
+.views button.on{background:rgba(var(--acc-rgb),.16);color:#fff;box-shadow:inset 0 0 0 1px rgba(var(--acc-rgb),.45)}
+.views .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.views .dot.late{background:#FF5A6A;box-shadow:0 0 10px #FF5A6A;animation:pulse 1.4s infinite}
+.views .dot.soon{background:var(--warn)}
+
+.card{background:linear-gradient(180deg,rgba(19,34,58,.55),rgba(11,20,36,.82));border:1px solid var(--hair-2);border-radius:20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 18px;border-radius:12px;border:0;background:var(--acc);color:#04101F;font-weight:700;font-size:14px;cursor:pointer;transition:filter .2s,transform .2s}
+.btn:hover{filter:brightness(1.08)}.btn:active{transform:translateY(1px)}
+.btn.ghosty{background:rgba(255,255,255,.05);color:var(--tx);border:1px solid var(--hair-2);font-weight:600}
+.btn.sm{min-height:34px;padding:6px 12px;font-size:13px;border-radius:10px}
+input.f,select.f,textarea.f{width:100%;min-height:42px;padding:9px 12px;border-radius:11px;border:1px solid var(--hair-2);background:rgba(5,10,20,.65);outline:none;font-size:14px}
+input.f:focus,select.f:focus,textarea.f:focus{border-color:rgba(var(--acc-rgb),.7);box-shadow:0 0 0 3px rgba(var(--acc-rgb),.18)}
+textarea.f{min-height:80px;resize:vertical;line-height:1.5}
+label.l{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tx-mute);font-weight:500}
+.seg{display:inline-flex;padding:3px;border-radius:11px;background:rgba(5,10,20,.65);border:1px solid var(--hair-2);flex:none}
+.seg button{border:0;background:none;padding:6px 11px;border-radius:8px;font-size:13px;font-weight:600;color:var(--tx-mute);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.seg button.on{background:rgba(255,255,255,.1);color:#fff}
+
+/* lock + toast */
+.lock{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(5,10,20,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.lock form{width:min(400px,100%);padding:30px;border-radius:22px;background:var(--card);border:1px solid var(--hair-2);display:grid;gap:12px;text-align:center}
+.lock form.no{animation:shake .4s}
+.lock .ic{justify-self:center;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:rgba(var(--acc-rgb),.14);color:var(--acc)}
+.lock h2{font:700 22px var(--display)}.lock p{font-size:14px;color:var(--tx-mute)}
+.lock .err{min-height:18px;font-size:13px;color:#FF8F8F}
+.lock a{font-size:13px;color:var(--tx-mute)}
+.toast{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:14px;padding:12px 14px 12px 18px;border-radius:14px;background:#13223A;border:1px solid var(--hair-2);box-shadow:0 20px 60px rgba(0,0,0,.5);font-size:14px;animation:rise .3s var(--ease);max-width:calc(100% - 32px)}
+.toast button{border:0;background:rgba(255,255,255,.08);padding:6px 12px;border-radius:9px;font-weight:600;cursor:pointer}
+.loadm{padding:60px 0;text-align:center;color:var(--tx-mute)}
+
+/* access audit */
+.head p.sub{margin-top:8px;color:var(--tx-dim);max-width:720px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{padding:16px 18px;border-radius:16px;border:1px solid var(--hair-2);background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:4px;text-align:left;cursor:pointer;transition:background .2s,border-color .2s}
+.tile:hover{background:rgba(255,255,255,.06)}
+.tile.on{border-color:rgba(var(--acc-rgb),.6);background:rgba(var(--acc-rgb),.1)}
+.tile b{font:700 30px var(--display);letter-spacing:-.02em;line-height:1.1}
+.tile span{font-size:13.5px;font-weight:600}
+.tile small{font-size:12px;color:var(--tx-mute);line-height:1.4}
+.tile.bad b{color:var(--bad)}.tile.warn b{color:var(--warn)}.tile.ok b{color:var(--ok)}
+.sum{margin:18px 0;padding:18px 20px;display:grid;gap:8px}
+.sum p{color:var(--tx-dim);font-size:14px}
+.sum p b{color:var(--tx)}
+.bar2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:22px 0 12px}
+.bar2 h2{font:700 20px var(--display);letter-spacing:-.02em;flex:1 1 auto}
+.bar2 input{max-width:260px}
+.tw{overflow-x:auto;border-radius:16px;border:1px solid var(--hair-2)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font:600 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--tx-mute);padding:10px 14px;border-bottom:1px solid var(--hair-2);white-space:nowrap}
+td{padding:10px 14px;border-bottom:1px solid var(--hair);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td .e{color:var(--tx-mute);font-size:12.5px;word-break:break-all}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font:600 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--hair-2);color:var(--tx-dim);white-space:nowrap;margin:1px 4px 1px 0}
+.pill.ok{color:var(--ok);border-color:rgba(var(--ok-rgb),.4)}.pill.bad{color:var(--bad);border-color:rgba(var(--bad-rgb),.4)}.pill.warn{color:var(--warn);border-color:rgba(var(--warn-rgb),.4)}
+.empty{padding:30px;text-align:center;color:var(--tx-mute)}
+.what{color:var(--tx-dim);font-size:13.5px;margin:-4px 0 12px;max-width:760px}
+</style>
+</head>
+<body>
+<header class="nav W">
+  <div class="nav-in">
+    <a href="/admin" class="brand"><img src="/assets/tv-icon.png" alt="" width="26" height="26"><img src="/assets/tv-logo.png" alt="The Trade Vault" width="166" height="13"><span class="sep"></span><span class="mono">Admin</span></a>
+    <div class="nav-r">
+      <a class="ghost" href="/admin">Members</a>
+      <a class="ghost on" href="/admin/access" aria-current="page">Access audit</a>
+      <a class="ghost" href="/admin/analytics">Analytics</a>
+      <a class="ghost" href="/admin/affiliates">Affiliates</a>
+      <button class="ghost" id="re" type="button">Re-check Whop</button>
+      <button class="ghost hide-s" id="out" type="button">Sign out</button>
+    </div>
+  </div>
+</header>
+
+<main class="W">
+  <div class="head">
+    <div>
+      <span class="mono">Who has access vs who is paying</span>
+      <h1>Access audit</h1>
+      <p class="sub">Everyone on the members board, checked live against their Whop memberships (by email). Anyone in red has stopped paying but may still have scanners or Telegram: take their access off.</p>
+    </div>
+  </div>
+  <div id="loading" class="loadm">Checking every member against Whop… this takes up to a minute.</div>
+  <div id="app" hidden>
+    <div class="tiles" id="tiles"></div>
+    <div class="card sum" id="sum"></div>
+    <div class="bar2">
+      <h2 id="lh"></h2>
+      <input class="f" id="q" type="search" placeholder="Search name or email" aria-label="Search">
+      <button class="btn sm" id="flag" type="button" hidden></button>
+    </div>
+    <p class="what" id="what"></p>
+    <div class="tw"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+  </div>
+</main>
+
+<script>
+(function () {
+  var API = 'https://jaybonham.com/api/tv-access';
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var token = ''; try { token = localStorage.getItem('tv_token') || ''; } catch (e) {}
+  if (!token) { location.replace('/admin-login'); return; }
+  $('out').addEventListener('click', function () { try { localStorage.removeItem('tv_token'); localStorage.removeItem('tv_user'); } catch (e) {} location.replace('/admin-login'); });
+
+  var G = [
+    { k: 'ended', t: 'Stopped paying', c: 'bad', d: 'Whop membership cancelled or expired. Nothing active. Take their access off.' },
+    { k: 'no_whop', t: 'Not in Whop', c: 'warn', d: 'No TradeVault membership under their email. Partner, comped, or paid with another email: check each one.' },
+    { k: 'past_due', t: 'Payment failed', c: 'warn', d: 'Whop is retrying their card. Access stays for now; ends if Whop gives up.' },
+    { k: 'trial', t: 'Free trial', c: '', d: 'Trial or bootcamp, first payment not taken yet. Not a paid sub in Whop.' },
+    { k: 'cancelling', t: 'Cancelled, still paid up', c: '', d: 'Cancelled but paid until their period ends. Whop counts them until then.' },
+    { k: 'paying', t: 'Paying', c: 'ok', d: 'Active and renewing in Whop.' }
+  ];
+  var data = null, tab = 'ended', WHOP_ONLY = { k: 'whop_only', t: 'Paying, not on board', c: 'warn', d: 'Live in Whop but not on the members board: they may be missing their access.' };
+
+  function api(method, body, q) {
+    var o = { method: method, headers: { Authorization: 'Bearer ' + token } };
+    if (body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
+    return fetch(API + (q || ''), o).then(function (r) {
+      if (r.status === 401) { location.replace('/admin-login'); throw new Error('auth'); }
+      return r.json().then(function (j) { if (!r.ok || !j.ok) throw new Error(j.error || 'Something went wrong'); return j; });
+    });
+  }
+  function day(s) { if (!s) return ''; var d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function list(k) { return k === 'whop_only' ? data.whop_only : data.groups[k]; }
+  function meta(k) { return k === 'whop_only' ? WHOP_ONLY : G.filter(function (g) { return g.k === k; })[0]; }
+
+  function load(fresh) {
+    $('loading').hidden = false; $('app').hidden = true;
+    $('loading').textContent = 'Checking every member against Whop… this takes up to a minute.';
+    api('GET', null, fresh ? '?fresh=1' : '').then(function (j) { data = j; render(); })
+      .catch(function (e) { if (e.message !== 'auth') $('loading').textContent = 'Could not run the audit: ' + e.message; });
+  }
+
+  function render() {
+    $('loading').hidden = true; $('app').hidden = false;
+    var gs = data.groups, n = function (k) { return list(k).length; }, a = function (k) { return list(k).filter(function (r) { return r.assigned; }).length; };
+    $('tiles').innerHTML = G.concat([WHOP_ONLY]).map(function (g) {
+      var sub = g.k === 'whop_only' ? 'people' : a(g.k) + ' with access assigned';
+      return '<button type="button" class="tile ' + g.c + (tab === g.k ? ' on' : '') + '" data-k="' + g.k + '"><b class="num">' + n(g.k) + '</b><span>' + esc(g.t) + '</span><small>' + esc(sub) + '</small></button>';
+    }).join('');
+    var ps = data.whop.people || {}, bs = data.whop.by_status || {};
+    var assignedBad = a('ended') + a('no_whop');
+    $('sum').innerHTML =
+      '<p><b>Members board:</b> ' + data.board + ' people, <b>' + data.assigned + '</b> with access assigned.</p>' +
+      '<p><b>Whop (TradeVault products):</b> ' + (ps.active || 0) + ' people active (' + (bs['active (cancelling)'] || 0) + ' of those memberships cancelling), ' + (ps.trialing || 0) + ' on a free trial, ' + (ps.past_due || 0) + ' with a failed payment.</p>' +
+      '<p><b>The gap:</b> of the ' + data.assigned + ' with access, ' + a('paying') + ' are paying, ' + a('cancelling') + ' cancelled but paid up, ' + a('trial') + ' on a free trial, ' + a('past_due') + ' payment failed, <b style="color:var(--bad)">' + a('ended') + ' stopped paying</b> and <b style="color:var(--warn)">' + a('no_whop') + ' not in Whop</b>.' +
+      (assignedBad ? ' Those ' + assignedBad + ' are who to check first.' : '') + '</p>' +
+      '<p style="font-size:12.5px;color:var(--tx-mute)">Checked ' + day(data.at) + ' ' + new Date(data.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '. Matching is by email, so someone who paid with a different email shows as "Not in Whop".</p>';
+    table();
+  }
+
+  function table() {
+    var g = meta(tab), q = $('q').value.trim().toLowerCase();
+    var rows = list(tab).filter(function (r) { return !q || ((r.name || '') + ' ' + r.email).toLowerCase().indexOf(q) >= 0; });
+    $('lh').textContent = g.t + ' (' + rows.length + ')';
+    $('what').textContent = g.d;
+    var todo = tab === 'ended' ? data.groups.ended.filter(function (r) { return !r.flagged && !r.removed; }).length : 0;
+    $('flag').hidden = !todo;
+    $('flag').textContent = 'Send ' + todo + ' to "Remove access" on the members board';
+    var whopCell = function (ws) {
+      if (!ws || !ws.length) return '<span class="pill bad">none</span>';
+      return ws.map(function (w) {
+        var c = w.status === 'active' ? (w.cancelling ? 'warn' : 'ok') : w.status === 'trialing' || w.status === 'past_due' ? 'warn' : 'bad';
+        return '<div><span class="pill ' + c + '">' + esc(w.status + (w.cancelling ? ' · cancelling' : '')) + '</span>' + esc(w.product) + (w.ends ? ' <span class="e">· ' + (w.status === 'active' || w.status === 'trialing' ? 'renews ' : 'ended ') + day(w.ends) + '</span>' : '') + '</div>';
+      }).join('');
+    };
+    if (tab === 'whop_only') {
+      $('th').innerHTML = '<tr><th>Name</th><th>Whop</th></tr>';
+      $('tb').innerHTML = rows.length ? rows.map(function (r) {
+        return '<tr><td><b>' + esc(r.name || '—') + '</b><div class="e">' + esc(r.email) + '</div></td><td>' + whopCell(r.whop) + '</td></tr>';
+      }).join('') : '<tr><td colspan="2" class="empty">No one</td></tr>';
+      return;
+    }
+    $('th').innerHTML = '<tr><th>Member</th><th>Tier</th><th>Access</th><th>TradingView</th><th>Whop</th></tr>';
+    $('tb').innerHTML = rows.length ? rows.map(function (r) {
+      var acc = r.removed ? '<span class="pill">removed</span>' : r.assigned ? '<span class="pill ' + (tab === 'ended' || tab === 'no_whop' ? 'bad' : 'ok') + '">assigned</span>' : '<span class="pill">not assigned</span>';
+      if (r.flagged && !r.removed) acc += '<span class="pill warn">in Remove access</span>';
+      return '<tr><td><b>' + esc(r.name || '—') + '</b>' + (r.partner ? ' <span class="pill">partner</span>' : '') + '<div class="e">' + esc(r.email) + '</div></td>' +
+        '<td>' + esc(r.tier ? r.tier[0].toUpperCase() + r.tier.slice(1) : '—') + '</td><td>' + acc + '</td>' +
+        '<td>' + (r.tradingview ? esc(r.tradingview) : '<span class="e">—</span>') + '</td><td>' + whopCell(r.whop) + '</td></tr>';
+    }).join('') : '<tr><td colspan="5" class="empty">No one</td></tr>';
+  }
+
+  $('tiles').addEventListener('click', function (e) { var b = e.target.closest('.tile'); if (!b) return; tab = b.getAttribute('data-k'); render(); });
+  $('q').addEventListener('input', table);
+  $('re').addEventListener('click', function () { load(true); });
+  $('flag').addEventListener('click', function () {
+    var b = this; b.disabled = true; b.textContent = 'Sending…';
+    api('POST', { action: 'flag_ended' }).then(function (j) {
+      b.disabled = false; load(true);
+      alertBox(j.flagged + ' sent to "Remove access" on the members board.');
+    }).catch(function (e) { b.disabled = false; alertBox('Failed: ' + e.message); table(); });
+  });
+  var tt;
+  function alertBox(m) {
+    var t = $('toast') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'toast', className: 'toast' }));
+    t.setAttribute('role', 'status'); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 5000);
+  }
+  load(false);
+})();
+</script>
+</body>
+</html>
